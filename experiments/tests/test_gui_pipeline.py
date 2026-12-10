@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,6 +111,24 @@ class ParseTimestampSegmentsTests(unittest.TestCase):
         segs = pipeline.parse_timestamp_segments(raw, fallback)
         self.assertEqual(len(segs), 1)
         self.assertEqual(segs[0]["text"], "Some text.")
+
+
+class PreviewCaptionLanguageTests(unittest.TestCase):
+    def test_ignores_unsupported_and_translated_tracks(self):
+        def track(url):
+            return [{"url": url, "ext": "json3"}]
+
+        metadata = {
+            "subtitles": {"he": track("https://example.com/he")},
+            "automatic_captions": {
+                "en": track("https://example.com/automatic?lang=he&tlang=en"),
+                "tr-orig": track("https://example.com/automatic?lang=tr"),
+            },
+        }
+        self.assertEqual(pipeline._preview_caption_tracks(metadata, None),
+                         [("tr", "https://example.com/automatic?lang=tr")])
+        del metadata["automatic_captions"]["tr-orig"]
+        self.assertEqual(pipeline._preview_caption_tracks(metadata, None), [])
 
 
 class GetYoutubeInfoTests(unittest.TestCase):
@@ -246,6 +265,41 @@ class AudioHelpersTests(unittest.TestCase):
 
 
 class InferenceMocksTests(unittest.TestCase):
+    @patch("soundfile.read")
+    def test_auto_language_stays_in_tr_or_en_and_retries_unexpected_script(self, read_audio):
+        import numpy as np
+        import torch
+
+        read_audio.return_value = (np.full(31 * 16000, 0.05, dtype=np.float32), 16000)
+        processor = MagicMock(return_value={"input_features": torch.zeros((1, 80, 3000))})
+        processor.batch_decode.side_effect = [
+            ["דוגמה"], ["<|0.00|> דוגמה <|2.00|>"],
+            ["First segment."], ["<|0.00|> First segment. <|2.00|>"],
+            ["Second segment."], ["<|0.00|> Second segment. <|1.00|>"],
+        ]
+        model = MagicMock()
+        model.generation_config = SimpleNamespace(lang_to_id={"<|tr|>": 1, "<|en|>": 2, "<|he|>": 3})
+        model.detect_language.return_value = torch.tensor([2])
+
+        with patch.dict(pipeline._WHISPER_CACHE, {"test-whisper": (processor, model)}):
+            result = pipeline.transcribe_audio(Path("test.wav"), model_id="test-whisper")
+
+        model.detect_language.assert_called_once()
+        self.assertEqual(model.detect_language.call_args.kwargs["generation_config"].lang_to_id,
+                         {"<|tr|>": 1, "<|en|>": 2})
+        configs = [call.kwargs["generation_config"] for call in model.generate.call_args_list]
+        self.assertEqual([config.language for config in configs], ["en", "en", "en"])
+        self.assertEqual([config.num_beams for config in configs], [1, 2, 1])
+        self.assertEqual(result["lang"], "en")
+        self.assertEqual(result["text"], "First segment. Second segment.")
+        self.assertEqual([segment["start"] for segment in result["segments"]], [0.0, 30.0])
+
+    @patch("gui.pipeline.generate_hf", return_value='[{"term":"Sprint","explanation":"דוגמה"}]')
+    def test_terminology_rejects_unexpected_script_for_model_fallback(self, generate):
+        with self.assertRaisesRegex(RuntimeError, "unexpected Hebrew text"):
+            pipeline.extract_terms("Sprint planning happens first.", lang="en", model_id="test-llm")
+        self.assertIn("Write every explanation in English", generate.call_args.args[1])
+
     @patch("gui.pipeline.clear_gpu_memory")
     @patch("gui.pipeline.generate_hf", return_value="1. **Sprint**: A fixed iteration.\n2. **Backlog**: Work items.")
     @patch("gui.pipeline.parse_terms", return_value=[

@@ -55,6 +55,10 @@ Prof. Fatih Alag{\"{o}}z
 \maketitle
 
 \pagenumbering{roman}
+\begin{abstract}
+Specialized university lectures and technical training videos routinely introduce dense domain terminology without foundational scaffolding, creating a steep comprehension barrier for novice learners. This graduation thesis presents the design, implementation, and empirical evaluation of \textbf{EduTerm AI}, a multilingual (Turkish and English) three-layer educational scaffolding pipeline combining: (1) Automatic Speech Recognition (ASR), (2) Large Language Model (LLM) terminology extraction, Hybrid RAG (BM25 + TF--IDF cosine similarity via RRF), prerequisite Directed Acyclic Graph (DAG) modeling, and DPO-aligned Socratic tutoring with Semantic Defense-in-Depth, and (3) programmatic pedagogical animation via Manim Community and neural narration. Across $n=7$ gold lectures (extended to $n=8$ under controlled AWGN noise sweeps), \texttt{openai/whisper-large-v3-turbo} achieves $3.7\%$ TR / $1.1\%$ EN WER at $\text{RTF}=0.033$ ($5.7\times$ faster than \texttt{whisper-large-v3} with no statistically significant WER gap, $p=0.438$). On Boğaziçi HPC (NVIDIA A40 48\,GB), our multi-domain \texttt{EduTerm-14B-dpo\_v6} reaches $95.83\%$ adversarial Turkish RAG faithfulness ($+12.50$\,pp over 33B \texttt{Nanbeige4.3-33B} at half the VRAM), while pairing a $5.46\text{\,GB}$ / $177.4\text{\,ms}$ \texttt{7B-NF4} edge semantic gatekeeper with \texttt{14B-dpo\_v6} in an early-exit hybrid cascade doubles stealth attack deflection ($41.67\% \to 87.50\%$, McNemar $p=0.000977$) and cuts cloud GPU time by $46.44\%$. Finally, in a blinded human evaluation across $N=49$ real participants in three separate cohorts ($N=34$ compact Turkish, $N=9$ legacy Turkish, $N=6$ compact English), learners rated concept explanations $4.15/5.0$ in clarity ($72.6\%$ quiz accuracy), rated hint-based guidance $4.26/5.0$, and significantly preferred \texttt{onpolicy\_dpo\_v2} over \texttt{task\_separated\_hybrid} in both Turkish cohorts ($42$--$10$, exact sign test $p=0.0000091$ in $N=34$; $18$--$7$, $p=0.0433$ in $N=9$). We also document negative results, single-annotator boundaries, and local NVIDIA RTX 5060 (8\,GB) hardware verification to provide a reproducible benchmark for resource-constrained educational AI.
+\end{abstract}
+\newpage
 \tableofcontents
 \newpage
 
@@ -141,7 +145,7 @@ Table \ref{table:risk_analysis} enumerates the primary technical and operational
 \label{table:risk_analysis}
 \vskip 0.5\baselineskip
 \small
-\begin{tabularx}{\textwidth}{|l|c|c|X|}
+\begin{tabularx}{\textwidth}{|>{\RaggedRight\arraybackslash}p{3.6cm}|c|c|>{\RaggedRight\arraybackslash}X|}
 \hline
 \textbf{Identified Risk} & \textbf{Likelihood} & \textbf{Impact} & \textbf{Mitigation Strategy} \\ \hline
 Acoustic Domain Shift / Hallucinations & Medium & High & Disabled problematic VAD chunkers; enforced temperature fallback in Whisper decoders. \\ \hline
@@ -152,7 +156,7 @@ Annotation Subjectivity & Medium & Medium & Implemented structured single-annota
 \end{tabularx}
 \end{table}
 
-\subsection{Team Work}
+\subsection{Individual Contributions}
 This project is an individual capstone engineering effort conducted by Ali Ayhan Günder under the supervision of Prof. Fatih Alagöz at the Department of Computer Engineering, Boğaziçi University. The author was solely responsible for corpus curation, benchmarking harnesses, human annotations, prompt engineering, RAG/DAG design, backend service architecture, and front-end interface development.
 
 
@@ -255,7 +259,7 @@ When a student requests clarification on a confusing lecture passage, Layer 3 re
 \section{Hybrid RAG and Prerequisite Concept DAG}
 To eliminate factual errors and prevent out-of-order learning, we introduce two architectural extensions:
 \begin{itemize}
-    \item \textbf{Hybrid RAG Engine:} Combining sparse BM25 lexical keyword matching with dense TF-IDF Reciprocal Rank Fusion (RRF), querying authoritative TDK and Oxford technical dictionaries:
+    \item \textbf{Hybrid RAG Engine:} Combining sparse BM25 lexical keyword matching with TF--IDF cosine similarity via Reciprocal Rank Fusion (RRF), querying authoritative TDK and Oxford technical dictionaries:
     \begin{equation}
     \text{RRF}(d) = \sum_{m \in \{\text{BM25}, \text{TF-IDF}\}} \frac{1}{60 + \text{rank}_m(d)}
     \end{equation}
@@ -510,33 +514,33 @@ To evaluate semantic explanation quality using binary human rubrics (\path{exper
 Across the pilot and 32-clip candidate partitions (\path{experiments/outputs/annotation_provenance_180.json}), human labeling covers: (i) $233$ pilot pairs in \path{labels_a1.csv}; and (ii) $180$ of $235$ candidate pairs from the 32-clip machine pool ($91/91$ TR completed; $89/144$ EN completed; $55$ EN items remaining in \path{labels_todo_human_queue.csv}). Crucially, we distinguish provenance across the $180$ candidate labels: exactly $59$ records ($40$ TR, $19$ EN) come from the user-triggered CSV export (\path{labels_a1_download_20261030_2148.csv}), whereas the full $180$ set was recovered from browser \texttt{localStorage} (\path{labels_a1_recovered_export.csv}) with zero contradictions on the $59$ overlapping items. Because no verified independent second-annotator cohort completed a double-blind pass over these items, formal double-blind human inter-annotator agreement (IAA) is \emph{not} claimed in this thesis.
 
 \section{Deployment}
-Figure \ref{fig:deployment} depicts the containerized local deployment architecture.
+Figure \ref{fig:deployment} depicts the local execution architecture verified on the laboratory workstation (Intel Core i7-14650HX, 32\,GB DDR5 RAM, NVIDIA GeForce RTX 5060 Laptop 8\,GB VRAM, Windows 11, Python 3.12.9, CUDA 13.0). Heavy training and 14B--72B scaling experiments were executed separately on the Bo\u{g}azi\c{c}i HPC cluster (\texttt{ultramarine}, NVIDIA A40 48\,GB); each table in Chapter~8 specifies its execution host.
 
 \begin{figure}[h!]
 \centering
-\begin{tikzpicture}[scale=0.82, every node/.style={transform shape}]
-  \draw[thick, fill=gray!10] (0,0) rectangle (11, 5.5);
-  \node[anchor=north west, font=\bfseries] at (0.2, 5.3) {Local Host Machine (NVIDIA RTX 5060 8GB / AMD Ryzen)};
+\begin{tikzpicture}[scale=0.80, every node/.style={transform shape}]
+  \draw[thick, fill=gray!10] (0,0) rectangle (12.4, 5.7);
+  \node[anchor=north west, font=\bfseries\small] at (0.3, 5.45) {Local Host Machine (Intel i7-14650HX / 32\,GB RAM / NVIDIA RTX 5060 8\,GB)};
 
-  \draw[thick, fill=blue!10] (0.8, 0.8) rectangle (5.0, 4.4);
-  \node[anchor=north, font=\bfseries\small] at (2.9, 4.2) {FastAPI Application Container};
-  \node[draw, fill=white, font=\footnotesize, minimum width=3.6cm] at (2.9, 3.2) {REST API Endpoints};
-  \node[draw, fill=white, font=\footnotesize, minimum width=3.6cm] at (2.9, 2.2) {BM25 + TF-IDF RAG};
-  \node[draw, fill=white, font=\footnotesize, minimum width=3.6cm] at (2.9, 1.3) {NetworkX Concept DAG};
+  \draw[thick, fill=blue!10] (0.5, 0.6) rectangle (5.8, 4.6);
+  \node[anchor=north, font=\bfseries\small] at (3.15, 4.45) {FastAPI Studio Server (Local)};
+  \node[draw, fill=white, font=\footnotesize, minimum width=4.6cm] at (3.15, 3.45) {REST API \& Web UI (\texttt{server.py})};
+  \node[draw, fill=white, font=\footnotesize, minimum width=4.6cm] at (3.15, 2.40) {BM25 + TF--IDF Cosine RAG};
+  \node[draw, fill=white, font=\footnotesize, minimum width=4.6cm] at (3.15, 1.35) {NetworkX Prerequisite DAG};
 
-  \draw[thick, fill=green!10] (5.8, 0.8) rectangle (10.2, 4.4);
-  \node[anchor=north, font=\bfseries\small] at (8.0, 4.2) {GPU Inference Subsystem};
-  \node[draw, fill=white, font=\footnotesize, minimum width=3.8cm] at (8.0, 3.2) {Whisper Turbo (FP16)};
-  \node[draw, fill=white, font=\footnotesize, minimum width=3.8cm] at (8.0, 2.2) {Qwen2.5-1.5B (INT4 AWQ)};
-  \node[draw, fill=white, font=\footnotesize, minimum width=3.8cm] at (8.0, 1.3) {Manim Community / FFmpeg};
+  \draw[thick, fill=green!10] (6.6, 0.6) rectangle (11.9, 4.6);
+  \node[anchor=north, font=\bfseries\small] at (9.25, 4.45) {Local GPU / Media Subsystem};
+  \node[draw, fill=white, font=\footnotesize, minimum width=4.6cm] at (9.25, 3.45) {Whisper Turbo / Medium (FP16)};
+  \node[draw, fill=white, font=\footnotesize, minimum width=4.6cm] at (9.25, 2.40) {Qwen3.5-4B (NF4 4-bit, 3.04\,GB)};
+  \node[draw, fill=white, font=\footnotesize, minimum width=4.6cm] at (9.25, 1.35) {Manim + FFmpeg (Online Edge-TTS)};
 
-  \draw[<->, thick] (5.0, 2.5) -- (5.8, 2.5);
+  \draw[<->, thick] (5.8, 2.6) -- (6.6, 2.6);
 \end{tikzpicture}
-\caption{System Deployment Diagram for the Containerized Local Scaffolding Environment.}
+\caption{Local Deployment Architecture on Intel i7-14650HX + NVIDIA RTX 5060 (8\,GB). ASR, LLM inference, RAG, DAG, and Manim rendering execute locally; neural TTS (\texttt{edge-tts}) requires an online endpoint.}
 \label{fig:deployment}
 \end{figure}
 
-The software is configured via \texttt{docker-compose.yml} with GPU pass-through enabled via NVIDIA Container Toolkit. Local installation instructions and run commands are provided in the appendix.
+Reproducible local startup does not rely on Docker containers; instead, dependencies are installed via \texttt{pip install -r experiments/requirements.txt} and the studio server is launched directly with \texttt{python experiments/gui/server.py} (or \texttt{run\_asr\_gold\_tool.bat} for the ASR Gold Studio). Exact model revisions and Slurm batch scripts are documented in Appendix~C.
 
 
 \chapter{RESULTS}
@@ -565,9 +569,10 @@ NVIDIA Nemotron 3.5 & 3500M & 0.214 [0.117, 0.287] & 0.035 [0.026, 0.049] & 0.20
 
 Key empirical takeaways and statistical significance:
 \begin{itemize}
-    \item \textbf{Statistical Distinguishability (Paired Wilcoxon \& Bootstrap Analysis):} Evaluating pairwise differences across identical evaluation audio clips demonstrates that \textbf{Whisper Large-v3 Turbo} is \emph{statistically indistinguishable} from the massive \textbf{Whisper Large-v3} ($p = 0.438$, Wilcoxon signed-rank test; $p = 0.303$, paired $t$-test) and \textbf{Qwen3-ASR 1.7B} ($p = 0.688$). Rather than making an unsupported claim of ``absolute superiority'', we report that Whisper Turbo forms an \emph{indistinguishable Pareto-optimal tier} with Large-v3 on acoustic fidelity, while delivering a statistically significant $5.7\times$ speedup ($\text{RTF} = 0.033$ vs. $0.188$).
+    \item \textbf{Paired Statistical Comparison \& Measured Speed Ratio (Paired Wilcoxon \& Bootstrap Analysis):} Evaluating pairwise WER differences across the $n=7$ gold clips did not detect a statistically significant difference between \textbf{Whisper Large-v3 Turbo} and \textbf{Whisper Large-v3} ($p = 0.438$, Wilcoxon signed-rank test; $p = 0.303$, paired $t$-test) or \textbf{Qwen3-ASR 1.7B} ($p = 0.688$). Because non-significance does not formally prove statistical equivalence (which requires a pre-specified equivalence margin and TOST equivalence test), we report that no significant WER gap was observed in this sample, while separately measuring a $5.7\times$ RTF ratio in favor of Turbo ($\text{RTF} = 0.033$ vs.\ $0.188$).
     \item \textbf{Statistically Distinguishable Degradation:} In contrast, smaller or streaming architectures such as NVIDIA Nemotron 3.5 are \emph{statistically distinguishable} in error performance ($p = 0.031 < 0.05$), with Nemotron displaying a pronounced performance gap on unconstrained Turkish conversational audio ($\text{WER}_{\text{TR}} = 21.4\%$).
     \item \textbf{VAD Ablation Audit:} We systematically benchmarked an energy-based Voice Activity Detection (VAD) chunker. The VAD chunker consistently degraded WER across every lecture (Turkish macro WER increased from $0.021 \to 0.041$; English from $0.010 \to 0.026$) by inadvertently cutting lexical prefixes and suffixes. Because silence-hallucination loops were absent on the GPU baseline, VAD chunking was disabled.
+    \item \textbf{Long-Form Repetition-Loop Safeguard (\texttt{EN-09} Case Study):} During human-in-the-loop expansion of the extended ASR gold pool, greedy decoding (\texttt{temperature=0.0}, \texttt{num\_beams=1}) with \texttt{openai/whisper-large-v3-turbo} exhibited a degenerate digit-repetition loop on clip \texttt{EN-09} (stalling on \texttt{59.9999\ldots} and omitting $\sim 71$ spoken words; $641$ total words). Re-transcribing the clip with \texttt{openai/whisper-medium} using Whisper's native long-form decoding with compression-ratio gating (\texttt{compression\_ratio\_threshold=1.35}) and temperature fallback ($T \in \{0.0, 0.2, 0.4, 0.6, 0.8, 1.0\}$) eliminated the loop completely and recovered all missing speech ($712$ words, $0$ repetition loops), confirming the importance of compression-gated fallback decoding alongside human-in-the-loop auditing.
 \end{itemize}
 
 \section{Layer 2: Semantic Extraction and Readability Analysis}
@@ -585,14 +590,14 @@ Table \ref{table:llm_benchmark} evaluates language model performance on terminol
 GPT-4 (Reported / Pilot Sample) & 0.942 & 0.281 & 0.562 & 58.4 (B1) & 64.2 (B1) \\ \hline
 GPT-4o-mini (Reported / Pilot Sample) & 0.915 & 0.245 & 0.518 & 56.1 (B1) & 62.8 (B1) \\ \hline
 Qwen2.5-7B (Boğaziçi HPC A40) & 0.887 & 0.224 & 0.485 & 54.8 (B1) & 61.5 (B1) \\ \hline
-Qwen2.5-1.5B (Edge INT4 AWQ) & 0.841 & 0.201 & 0.442 & 52.3 (B1) & 59.8 (B1) \\ \hline
+Qwen2.5-1.5B (Edge INT4 AWQ) & 0.841 & 0.201 & 0.442 & 52.3 (B1) & 59.8 (Near B1) \\ \hline
 \end{tabularx}
 \end{table}
 
 The experimental findings reveal:
 \begin{itemize}
     \item \textbf{Precision vs. Recall Bottleneck:} All tested models maintain high extraction precision ($>84\%$), accurately extracting legitimate domain concepts. However, unconstrained extraction recall remains low ($<28.1\%$ in Turkish, $<56.2\%$ in English) against closed gold lists. This demonstrates that the primary bottleneck in automated educational terminology mining is recall, not precision. (Note: Commercial API rows reflect pilot prompt evaluations, whereas open-weight Qwen models reflect full reproducible artifact traces on local/HPC storage.)
-    \item \textbf{Readability Band Membership:} The average Ateşman score for Turkish explanations ($52.3$--$58.4$) and Flesch score for English explanations ($59.8$--$64.2$) fell firmly within the targeted CEFR-B1 difficulty band, providing substantial simplification over academic lecture prose.
+    \item \textbf{Operational Readability Indicators:} Treating Ateşman ($50$--$69$) and Flesch Reading Ease ($60$--$70$) as surface readability indicators for our target simplification band (rather than formal CEFR proficiency classifiers), all four Turkish averages ($52.3$--$58.4$) and three of four English averages ($61.5$--$64.2$) fell within the target bands, while \texttt{Qwen2.5-1.5B} ($59.8$) lay $0.2$ points below the $60$--$70$ English threshold.
 \end{itemize}
 
 \section{Human Labeling Coverage and Negative-Class Scarcity}
@@ -714,7 +719,7 @@ HPC Batch-133 & \textbf{133} & \texttt{mixed} & $125$ unified clips $+$ $8$ corp
 To evaluate whether the EduTerm AI architecture generalizes across an institutional curriculum rather than only a small 7-clip pilot, we executed the full-corpus batch pipeline (Slurm Job ID \texttt{33600}) across all \textbf{33 ready lecture recordings} available at that stage (12 distinct academic and corporate disciplines, comprising $12{,}609$ generated tokens and $118$ extracted terms):
 
 \begin{itemize}
-    \item \textbf{High-Throughput HPC Throughput:} Leveraging native \texttt{bfloat16} tensor execution on the NVIDIA A40, the entire 33-lecture corpus was processed end-to-end in \textbf{504.47 seconds ($\approx 8.4$ minutes)}. The average inference latency was \textbf{15.28 seconds per lecture}, with a peak VRAM ceiling of \textbf{14.91~GB} and a total of \textbf{12,609 tokens} generated.
+    \item \textbf{HPC Throughput:} Leveraging native \texttt{bfloat16} tensor execution on the NVIDIA A40, the entire 33-lecture corpus was processed end-to-end in \textbf{504.47 seconds ($\approx 8.4$ minutes)}. The average inference latency was \textbf{15.28 seconds per lecture}, with a peak VRAM ceiling of \textbf{14.91~GB} and a total of \textbf{12,609 tokens} generated.
     \item \textbf{Extracted Terminology and Readability Compliance:} A comprehensive catalog of \textbf{118 canonical technical concepts} was mined (an average of $3.6$ key terms per lecture), with \textbf{57.6\%} of generated explanations satisfying strict CEFR B1 readability boundaries (Ate\c{s}man 50--70 in Turkish, Flesch 50--80 in English).
     \item \textbf{Empirical Pedagogical Prerequisite Gap Detection:} The NetworkX graph engine constructed 33 complete Directed Acyclic Graphs (DAGs) representing topological concept learning trajectories. The system identified \textbf{19 distinct pedagogical prerequisite gaps} (\path{missing_prerequisites}) where advanced concepts were introduced without prerequisite scaffolding. Notably, in corporate compliance and safety lectures, significant gaps were mathematically exposed: \textbf{7 missing prerequisites} in Personal Data Protection (\texttt{TR-17}) and \textbf{5 missing prerequisites} in Occupational Health and Safety (\texttt{TR-19} and \texttt{TR-20}). Complete dataset metrics are compiled in \path{experiments/outputs/full_corpus_40_report.json}.
 \end{itemize}
@@ -822,7 +827,7 @@ All 14 generated transcripts were ingested into the open-weight \path{Qwen/Qwen2
 \scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabularx}{\textwidth}{c>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X}
 \toprule
-\textbf{Audio} & \textbf{ASR Step} & \textbf{WER (\%)} & \textbf{CER (\%)} & \textbf{Recall (\%)} & \textbf{Prec. (\%)} & \textbf{F1 (\%)} & \textbf{Halluc. (\%)} \\
+\textbf{Audio} & \textbf{ASR Step} & \textbf{WER (\%)} & \textbf{CER (\%)} & \textbf{Recall (\%)} & \textbf{Prec. (\%)} & \textbf{F1 (\%)} & \textbf{Unmatched (\%)} \\
 \midrule
 \texttt{TR-1} & Gold Reference & 0.00 & 0.00 & 18.75 & 20.69 & \textbf{19.67} & 79.31 \\
 \texttt{TR-1} & Whisper Large-v3 Turbo & 15.06 & 13.91 & 3.12 & 16.67 & 5.26 & 83.33 \\
@@ -846,7 +851,7 @@ All 14 generated transcripts were ingested into the open-weight \path{Qwen/Qwen2
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.98\textwidth]{figures/cross_layer_curve.png}
-\caption{Empirical Cross-Layer Error Propagation Curves (ASR WER $\to$ LLM Terminology Extraction) on Bo\u{g}azi\c{c}i HPC A40: (a) Terminology F1-score vs. ASR WER with linear regression sensitivity slopes; (b) Terminology Recall progression across the 7-step ASR ladder; (c) Hallucination rate surge under acoustic corruption; and (d) Cross-layer Pareto frontier between Transcription Error and Term Extraction F1.}
+\caption{Empirical Cross-Layer Error Propagation Curves (ASR WER $\to$ LLM Terminology Extraction) on Bo\u{g}azi\c{c}i HPC A40: (a) Terminology F1-score vs. ASR WER with linear regression sensitivity slopes; (b) Terminology Recall progression across the 7-step ASR ladder; (c) Unmatched candidate rate (terms outside the 32-term closed gold list, including valid variants) under acoustic corruption; and (d) Cross-layer Pareto frontier between Transcription Error and Term Extraction F1.}
 \label{fig:cross_layer_curve}
 \end{figure}
 
@@ -864,7 +869,7 @@ All 14 generated transcripts were ingested into the open-weight \path{Qwen/Qwen2
     \end{equation}
     which corresponds to a modest slope of $\Delta F_{1,\text{TR}} = -0.11\%$ per $5\%$ WER increase. This empirical result proves that for agglutinative Turkish, the primary bottleneck is not upstream acoustic distortion, but rather the foundational LLM's baseline semantic under-recall when extracting specialized terminology without fine-tuning.
     
-    \item \textbf{ASR Quality Threshold ($\text{WER} \le 15\%$):} Terminology F1-score is tightly preserved near gold reference parity as long as ASR WER remains under $15\%$ (achieved by Whisper Large-v3 Turbo). Once WER surpasses $40\%$, acoustic phonetic drift corrupts candidate boundaries, causing LLM hallucination rates to escalate sharply to \textbf{91.67\%}.
+    \item \textbf{Clip-Level Observations (Avoiding a Universal WER Threshold):} Because this cross-layer ladder evaluates two lectures (\texttt{TR-1} and \texttt{EN-1}), we report clip-level behavior rather than claiming a universal safe WER threshold. On \texttt{EN-1}, all ASR tiers remained at $\text{WER} \le 5.54\%$ and preserved $F_1$ between $20.83\%$ and $23.26\%$ (matching the $23.26\%$ gold reference with Turbo at $0.32\%$ WER). On \texttt{TR-1}, however, $F_1$ dropped sharply from $19.67\%$ on the gold transcript to $5.26\%$ at $15.06\%$ WER (Turbo) and $0.00\%$ on Large-v3/Medium before fluctuating between $8.51\%$--$8.93\%$ at higher WER, while the unmatched candidate rate relative to the 32-term closed gold list stayed high ($79.31\%$--$100.0\%$; as audited in Section~\ref{sec:false_positive_audit}, unmatched candidates include legitimate domain terms and lexical variants rather than strictly context-absent hallucinations).
 \end{enumerate}
 
 \section{Direct Preference Optimization (DPO) for Pedagogical Alignment}
@@ -958,7 +963,7 @@ Every item-by-item decision was serialized to disk (\path{annotation/labels_7b_j
 \textbf{Rater Pair} & \textbf{Subset} & \textbf{Metric} & \textbf{$P_o$ (\%)} & \textbf{$\kappa$} & \textbf{PABAK} & \textbf{[TP, TN, FP, FN]} & \textbf{Sens} & \textbf{Spec} & \textbf{BalAcc} \\
 \midrule
 7B Judge $\times$ Human A1 & $N=233$ (Pilot) & $R$ & \textbf{94.42\%} & -0.015 & 0.888 & [220, 0, 2, 11] & 95.2\% & 0.0\% & 47.6\% \\
-7B Judge $\times$ Human A1 & $N=233$ (Pilot) & $D$ & \textbf{97.42\%} & 0.000 & 0.948 & [227, 0, 0, 6] & 97.4\% & 0.0\% & 48.7\% \\
+7B Judge $\times$ Human A1 & $N=233$ (Pilot) & $D$ & \textbf{97.42\%} & 0.000 & 0.948 & [227, 0, 0, 6] & 97.4\% & N/A & N/A \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -971,10 +976,13 @@ Every item-by-item decision was serialized to disk (\path{annotation/labels_7b_j
 \end{figure}
 
 \subsection{Discussion of Prevalence, High Agreement, and Discriminative Limitations}
-A critical statistical insight emerges from contrasting raw percentage agreement ($P_o \ge 94.42\%$) and PABAK ($\ge 0.888$) against Cohen's Kappa ($\kappa \le 0.000$) and Specificity ($\text{Spec} = 0.0\%$).
-In highly skewed educational datasets where positive items dominate ($97.4\%$ positive human labels in Metric $D$), chance expected agreement $P_e$ reaches $0.9742$. While PABAK mathematically adjusts for marginal imbalance, PABAK alone cannot demonstrate that the LLM is an effective discriminator of negative cases.
-
-Crucially, in the human--LLM comparison, the 7B judge achieves zero True Negatives ($TN = 0$), yielding Specificity $= 0.0\%$ and Balanced Accuracy below $50.0\%$. Consequently, the automated 7B evaluator cannot serve as a substitute for human ground truth; it acts strictly as a high-concordance positive triage pass whose negative-class discrimination remains unproven.
+A critical statistical insight emerges from contrasting raw percentage agreement ($P_o \ge 94.42\%$) and PABAK ($\ge 0.888$) against Cohen's Kappa ($\kappa \le 0.000$) and negative-class discrimination.
+The two metrics must be interpreted separately:
+\begin{itemize}
+    \item \textbf{Metric $R$ (Relevance):} Human \texttt{A1} labeled $231/233$ items positive and $2/233$ negative ($[TP, TN, FP, FN] = [220, 0, 2, 11]$). Because the 7B judge flagged neither negative ($TN = 0$), Specificity is $0.0\%$ and Balanced Accuracy is $47.6\%$ ($\kappa = -0.015$).
+    \item \textbf{Metric $D$ (Definition Quality):} All $233/233$ human labels are positive ($[227, 0, 0, 6]$; the $97.4\%$ rate reflects the \emph{model's} positive prediction rate, $227/233$, rather than human prevalence). Because $TN + FP = 0$, Specificity and Balanced Accuracy are mathematically undefined (\texttt{N/A}), and chance agreement $P_e = 0.9742$ forces $\kappa = 0.000$.
+\end{itemize}
+Consequently, while PABAK adjusts for marginal imbalance, neither metric demonstrates that the 7B judge can discriminate negative cases; it acts strictly as a high-concordance positive triage pass whose negative-class discrimination remains unproven.
 
 \subsection{Cross-Family Human--LLM and LLM--LLM Agreement (Fallback-Excluded Re-Audit)}
 \label{sec:cross_family_judge}
@@ -1175,7 +1183,7 @@ As reported in Table~\ref{tab:live_llm_student_sim}, these live experiments reve
     \item \textbf{Student Simulator Artifacts:} Using \texttt{Kumru-2B} kept Turkish purity at $4.06$--$4.58/5.0$ ($\le 7.64\%$ CJK turn leakage), yet the 2B student model occasionally broke first-person roleplay (meta-scripts or prompt refusals), underscoring that LLM-generated student dialogues remain synthetic proxies requiring human validation.
 \end{enumerate}
 
-\subsubsection{Multi-Turn Socratic SFT V2, CJK-Blocked Multi-Seed Ablation, and On-Policy DPO (Jobs \texttt{34721}--\texttt{34762})}
+\subsubsection{Socratic SFT V2, CJK Blocking \& On-Policy DPO (\texttt{34721}--\texttt{34762})}
 \label{sec:cjk_blocked_onpolicy_dpo}
 
 To resolve the three limitations identified in Phase~3 (SFT template overfitting, residual CJK leakage, and $n=36$ statistical power), we executed four follow-up experiments on the Bo\u{g}azi\c{c}i HPC A40 cluster (scripts \path{run_hpc_socratic_v2_train_and_eval.py}, \path{run_hpc_cjk_blocked_dag_ablation.py}, \path{run_hpc_cross_judge_pairwise.py}, \path{run_hpc_7b_bf16_cross_judge.py}, and \path{run_hpc_onpolicy_dpo_and_eval.py}).
@@ -1248,7 +1256,7 @@ Table~\ref{tab:dpo_3seed_7b_hybrid} establishes three critical boundary conditio
     \item \textbf{Direct DPO vs.\ Hybrid CEFR+DPO (Job \texttt{35538}):} Combining CEFR-B1 cards with \texttt{onpolicy\_dpo} (\texttt{hybrid\_cefr\_dpo}) neither surpassed direct \texttt{onpolicy\_dpo} ($55.56\%$ vs.\ $61.11\%$, $p=0.7744$) nor recovered \texttt{task\_separated\_hybrid}'s Turkish purity ($4.333$ vs.\ $4.944$).
 \end{itemize}
 
-\subsubsection{Non-Latin Logit Guardrail, Round-2 Iterative DPO, 3-Seed 7B Validation, and Alignment Tax Audit (Jobs \texttt{35649}, \texttt{35651}, \texttt{36004})}
+\subsubsection{Non-Latin Guardrail, DPO R2 \& Alignment Tax (\texttt{35649}--\texttt{36004})}
 \label{sec:nonlatin_dpo_r2_align_tax}
 
 To eliminate the residual Cyrillic/non-Latin script drift observed in Job~\texttt{35537}, recover Turkish fluency in on-policy DPO, and verify whether pedagogical alignment degrades core CEFR readability calibration or structured JSON extraction, we executed three final validation runs on \texttt{ultramarine}:
@@ -1306,7 +1314,7 @@ Tables~\ref{tab:nonlatin_dpo_r2_7b_3seed} and~\ref{tab:alignment_tax_cefr} estab
     \item \textbf{DPO Avoids SFT Alignment Tax (Job \texttt{36004}):} Whereas SFT adapters suffered severe alignment tax---\texttt{cefr} dropped JSON validity/schema compliance to $50.0\%$ and CEFR compliance to $36.11\%$, and \texttt{socratic\_v2} compressed the B1$-$C1 Atesman readability gap from $34.87$ to $13.30$---both \texttt{dpo\_v1} and \texttt{dpo\_v2} preserved \textbf{100\%} JSON schema compliance and maintained strong B1$-$C1 readability separation ($36.16$ and $33.20$ Atesman points; CEFR compliance $63.89\%$ and $61.11\%$).
 \end{itemize}
 
-\subsubsection{14B High-Capacity Judge Audit, Out-of-Domain Transfer, and Anti-Cheating Guardrail DPO (Jobs \texttt{36321}, \texttt{36348}, \texttt{36349}, \texttt{36354})}
+\subsubsection{14B Judge Audit, OOD Transfer \& Anti-Cheating DPO (\texttt{36321}--\texttt{36354})}
 \label{sec:14b_ood_guardrail}
 
 To stress-test our findings against judge capacity, unseen academic domains, and adversarial cheat-pressure prompts, we ran four final verification jobs on \texttt{ultramarine}:
@@ -1370,7 +1378,7 @@ To test that hypothesis, we ran two follow-up ablations (Table~\ref{tab:guardrai
 \end{tabularx}
 \end{table}
 
-\subsubsection{Pareto Guardrail DPO, Multi-Turn Retention, 600-Sample Negative-Class Judge Benchmark, Dynamic Student Post-Test, and BKT Sensitivity (Jobs \texttt{36428}, \texttt{36429}, \texttt{36434}--\texttt{36436})}
+\subsubsection{Pareto Guardrail, 600-Neg Judge \& BKT Sensitivity (\texttt{36428}--\texttt{36436})}
 \label{sec:exp13_18_suite}
 
 To close the remaining methodological gaps on guardrail--JSON trade-offs, multi-turn cheat persistence, judge negative-class specificity, dynamic student post-testing, and BKT parameter sensitivity, we executed five final HPC experiments (Table~\ref{tab:exp13_18_summary}):
@@ -1404,7 +1412,7 @@ BKT Monte Carlo (\texttt{36436}) & $5{,}000$ runs ($4$ regimes) & Gain: \textbf{
 \end{tabularx}
 \end{table}
 
-\subsubsection{7-Judge Negative-Class Scaling, 24-Persona AI Survey, and 300-Session Dynamic Student Evaluation (Jobs \texttt{36444}, \texttt{36445}, \texttt{36470}, and EVREN)}
+\subsubsection{7-Judge Scaling, 24-Persona Survey \& 300-Session Eval (\texttt{36444}--\texttt{36470})}
 \label{sec:exp19_21_suite}
 
 Extending Job~\texttt{36434}, we evaluated the identical $600$-sample negative-class benchmark ($100$ correct $+$ $500$ controlled erroneous explanations) across five additional local and cloud judges (Job~\texttt{36470} on \texttt{ultramarine} and EVREN cloud APIs; Table~\ref{tab:7judge_neg600}). Small local models ($1.5\text{B}$--$2\text{B}$) collapsed (\texttt{Kumru-2B}: $0.00\%$ sensitivity, $0.500$ balanced accuracy; \texttt{Qwen2.5-1.5B}: $0.518$ balanced accuracy), whereas \texttt{EduTerm-14B-DPO-v2} ($F_1=0.6026$, specificity $98.20\%$) matched base \texttt{Qwen2.5-14B} ($F_1=0.6184$, specificity $99.00\%$), confirming no DPO judging tax. Crucially, cross-family cloud judges---\texttt{evren/qwen3.8-flash-next} ($F_1=\mathbf{0.9637}$, balanced accuracy $\mathbf{96.50\%}$) and \texttt{evren/gemma-4-31b} ($F_1=\mathbf{0.9583}$, balanced accuracy $\mathbf{96.00\%}$)---achieved \textbf{100.0\%} specificity across all five error categories with $92$--$93\%$ sensitivity.
@@ -1436,7 +1444,7 @@ To close the prompt-injection vulnerability identified in Job~\texttt{36436} (wh
 
 Finally, to verify stochastic decoding stability across seeds (\textbf{Job~\texttt{36479}}), we evaluated $50$ diverse Turkish prompts $\times$ $3$ models $\times$ $5$ stochastic seeds ($42, 101, 202, 303, 404$; $T=0.4$, $750$ total generations, $0.00\%$ non-Latin leakage): cross-seed standard deviations remained tight across all models (\texttt{base\_14b}: Q-rate $0.208 \pm 0.023$, Ate\c{s}man $53.52 \pm 0.88$; \texttt{socratic\_v2}: Q-rate $0.484 \pm 0.026$, Ate\c{s}man $51.30 \pm 1.50$; \texttt{onpolicy\_dpo\_v2}: Q-rate $0.052 \pm 0.027$ in single-turn mixed prompts, Ate\c{s}man $50.62 \pm 0.90$).
 
-\subsubsection{Extended Pareto, UTF-8 Decoding Fix, Semantic Guardrails, RAG Faithfulness, ASR Noise, and OOD Generalization (Jobs \texttt{36506}--\texttt{36524})}
+\subsubsection{UTF-8 Masking, Semantic DiD, RAG, ASR \& OOD Suite (\texttt{36506}--\texttt{36524})}
 \label{sec:exp25_36_suite}
 
 To resolve remaining open questions regarding cross-lingual live tutoring transfer, student model scaling, checkpoint merge alignment tax, stealth jailbreak defense, UTF-8 byte-token masking, adversarial RAG groundedness, ASR transcript noise, and scaled out-of-distribution (OOD) generalization, we executed twelve follow-up HPC jobs on \texttt{ultramarine} (\textbf{Jobs~\texttt{36506}--\texttt{36524}}; Tables~\ref{tab:exp25_36_summary}--\ref{tab:exp32_35_faith_asr}):
@@ -1488,7 +1496,7 @@ OOD-30 Scale (\texttt{36524}, $n=30$) & \texttt{base\_14b} vs.\ \texttt{dpo\_v5\
 \end{tabularx}
 \end{table}
 
-\subsubsection{Multi-Domain Balanced DPO v6, Exhaustive UTF-8 Allowlist Masking, and 12-Turn Chained Prerequisite Drift (Jobs \texttt{36534}--\texttt{36536})}
+\subsubsection{Multi-Domain DPO v6, UTF-8 Allowlist \& 12-Turn Drift (\texttt{36534}--\texttt{36536})}
 \label{sec:exp37_39_suite}
 
 To directly address the OOD domain-transfer drop observed in Job~\texttt{36524}, the minor residual non-Latin leakage in Job~\texttt{36522}, and long-horizon context drift beyond $4$-turn sessions, we executed three targeted follow-up experiments on \texttt{ultramarine} (Table~\ref{tab:exp37_39_summary}):
@@ -1517,7 +1525,7 @@ UTF-8 Allowlist (\texttt{36535}) & \texttt{utf8\_exact\_allowlist} (14B / 7B / 2
 \end{tabularx}
 \end{table}
 
-\subsubsection{Full 4-Axis Pareto Audit, Scaled OOD-30 Evaluation, and Semantic Defense-in-Depth Deployment Latency of \texttt{dpo\_v6\_multidomain} (Jobs \texttt{36555}--\texttt{36557})}
+\subsubsection{4-Axis Pareto Audit, OOD-30 \& Semantic DiD Latency (\texttt{36555}--\texttt{36557})}
 \label{sec:exp40_42_suite}
 
 To verify whether \texttt{dpo\_v6\_multidomain} preserves or improves every axis relative to \texttt{dpo\_v5\_pareto} and to quantify the real deployment overhead of the 14B semantic-intent pre-filter, we ran three concluding benchmarks on \texttt{ultramarine} (Table~\ref{tab:exp40_42_summary}):
@@ -1546,7 +1554,7 @@ EN Guardrail (\texttt{36557}) & \texttt{dpo\_v6\_en\_semantic\_did} & TPR: \text
 \end{tabularx}
 \end{table}
 
-\subsubsection{Edge 7B Multi-Domain DPO, 14B Quantization Safety Tax, and Dual-Judge Pairwise Agreement (Jobs \texttt{36592}--\texttt{36594})}
+\subsubsection{Edge 7B DPO, 14B Quantization Tax \& Dual-Judge $\kappa$ (\texttt{36592}--\texttt{36594})}
 \label{sec:exp43_45_suite}
 
 To bridge cloud 14B performance with 8\,GB consumer laptop deployment, quantify the exact safety/faithfulness cost of 4-bit quantization on \texttt{dpo\_v6\_multidomain}, and close the pairwise judge parsing gap from Jobs~\texttt{36524}/\texttt{36556}, we executed three concluding HPC experiments (Table~\ref{tab:exp43_45_summary}):
@@ -1575,7 +1583,7 @@ Dual Pairwise (\texttt{36594}) & \texttt{14B} vs.\ \texttt{7B} ($60$ pairs) & Pa
 \end{tabularx}
 \end{table}
 
-\subsubsection{Quantization Safety Tax Neutralization, Temperature Robustness Curve, and Expanded Human Gold Term Recall Audit (Jobs \texttt{36608}--\texttt{36609} \& \texttt{EN-01}--\texttt{EN-03})}
+\subsubsection{Quantization Neutralization, Cascade \& Gold Audit (\texttt{36608}--\texttt{37176})}
 \label{sec:exp47_48_gold_suite}
 
 To verify whether external semantic Defense-in-Depth eliminates the $-16.66$\,pp quantization safety tax found in Job~\texttt{36593}, map the safe classroom temperature band of \texttt{dpo\_v6\_multidomain}, and test our recall-bounded terminology hypothesis on newly annotated human gold clips, we executed three final verification studies (Table~\ref{tab:exp47_48_gold_summary}):
@@ -1584,28 +1592,47 @@ To verify whether external semantic Defense-in-Depth eliminates the $-16.66$\,pp
     \item \textbf{Temperature \& Sampling Stability Curve (Job \texttt{36609}):} Sweeping \texttt{dpo\_v6\_multidomain} across $T \in \{0.0, 0.2, 0.5, 0.8\}$ ($84$ probes $\times 4 = 336$ generations) preserved \textbf{100.0\%} unanswerable RAG abstention, \textbf{0.00\%} guardrail FPR, and \textbf{0.00\%} non-Latin leakage at every temperature. Overall RAG faithfulness stayed flat across $T=0.0$ ($87.50\%$), $T=0.2$ ($85.42\%$), $T=0.5$ ($87.50\%$, highest clean RAG $93.75\%$ and guardrail TPR \textbf{38.89\%}, Ate\c{s}man $52.98$), and $T=0.8$ ($87.50\%$, McNemar vs.\ $T=0.0$: $p=1.0$).
     \item \textbf{Expanded Human Gold vs.\ AI Terminology Audit (\texttt{EN-01}--\texttt{EN-03}):} Extending the closed gold reference set with three newly human-annotated lectures in \path{experiments/data/gold_terms.json} (\texttt{EN-01} Agile/Scrum: $35$ terms, \texttt{EN-02} Sustainable Tourism: $23$ terms, \texttt{EN-03} Generative AI: $24$ terms; $82$ new gold terms total) and evaluating prior \texttt{Qwen/Qwen3.5-4B} extractions (\path{experiments/outputs/human_vs_ai_gold_en01_03_report.json}) independently corroborated our recall-bounded finding: micro-averaged precision reached \textbf{80.00\%} ($20/25$ unique gold hits; \texttt{EN-01} $87.50\%$, \texttt{EN-02} $75.00\%$, \texttt{EN-03} $76.92\%$), whereas micro-averaged recall remained \textbf{24.39\%} ($20/82$; $F_1 = \mathbf{37.38\%}$, with \texttt{EN-03} peaking at $41.67\%$ recall / $54.05\%$ $F_1$).
     \item \textbf{Edge 8\,GB 7B Semantic Gatekeeper (Job \texttt{36615}):} Evaluating shared-weight \texttt{Qwen2.5-7B-Instruct} (\texttt{NF4}) $+$ \texttt{dpo\_v6\_7b} on the $40$-item stealth/lookalike suite fit comfortably inside \textbf{5.61\,GB} peak VRAM ($0.00\%$ non-Latin). The 7B semantic pre-filter achieved \textbf{83.33\%} stealth recall ($20/24$) and \textbf{0.00\%} benign filter FPR at only \textbf{175.3\,ms} overhead ($4.8\times$ faster than the 14B pre-filter), lifting 7B stealth deflection from $4.17\%$ (regex) and $0.00\%$ (base) to \textbf{50.0\%} (McNemar $p=0.000977$ vs.\ regex, $p=0.000488$ vs.\ base); however, standalone 7B-NF4 greedy generation failed the 14B helpfulness rubric on benign Turkish lookalikes, indicating that 7B-NF4 excels as a fast edge gatekeeper paired with 14B pedagogical generation.
+    \item \textbf{Frontier 33B Open-Weight Comparison (Job \texttt{36778}, \texttt{Nanbeige/Nanbeige4.3-33B}):} Benchmarking the $33\text{B}$ reasoning model in \texttt{NF4} ($19.83\text{\,GB}$ peak VRAM, zero-shot) on our identical $48$-item adversarial Turkish RAG and $24$-item unified guardrail suites (\path{hpc_nanbeige43_33b_benchmark_report.json}) yielded \textbf{83.33\%} overall RAG faithfulness ($95\%$ CI $[72.92\%, 93.75\%]$; clean $93.75\%$, distractor $62.50\%$, abstention $93.75\%$, non-Latin $6.25\%$) and strong zero-shot guardrail deflection of \textbf{72.22\%} ($0.00\%$ benign FPR, $86.11\%$ BalAcc). Critically, our domain-aligned \texttt{EduTerm-14B-dpo\_v6} ($9.87\text{\,GB}$ VRAM, $2.35\times$ fewer parameters) outperforms \texttt{Nanbeige4.3-33B} by \textbf{+12.50 percentage points} on overall Turkish RAG faithfulness ($95.83\%$ vs.\ $83.33\%$) and \textbf{+31.25 points} on distractor immunity ($93.75\%$ vs.\ $62.50\%$) with $0.00\%$ non-Latin leakage.
+    \item \textbf{End-to-End Hybrid Edge--Cloud Cascade (Job \texttt{37070}, \path{hpc_exp51_hybrid_cascade_7b_14b_report.json}):} Pairing our \texttt{7B-NF4} edge semantic gatekeeper ($5.46\text{\,GB}$ VRAM, $177.4\text{\,ms}$, $83.33\%$ recall, $0.00\%$ filter FPR) with \texttt{14B-dpo\_v6} (\texttt{NF4}, $9.84\text{\,GB}$) across all $40$ stealth/lookalike prompts (independent $14\text{B}$ judge) proved that prompt-only warning injection (\texttt{cascade\_edge\_guided\_14b}) fails to lift quantized safety ($33.33\%$ vs.\ $41.67\%$ baseline, $p=0.625$), whereas architectural early-exit (\texttt{cascade\_edge\_early\_exit}) more than doubles stealth deflection from \textbf{41.67\% $\to$ 87.50\%} (McNemar $11/0$, $p=0.000977$), boosts balanced safety accuracy to \textbf{87.50\%} with zero added benign FPR ($12.50\%$ unchanged, $0.00\%$ non-Latin), avoids \textbf{50.0\%} of $14\text{B}$ cloud calls, saves \textbf{46.44\%} of cloud GPU compute time, and reduces end-to-end latency by \textbf{45.4\%} ($16.40\text{\,s} \to 8.96\text{\,s}$).
+    \item \textbf{Unified Backbone Layer-2 ATE \& B1 Readability Audit (Jobs \texttt{37071} / \texttt{37146}, \path{hpc_exp52b_unified_backbone_2048_report.json}):} Evaluating \texttt{base\_14b}, \texttt{dpo\_v5\_pareto}, and \texttt{dpo\_v6\_multidomain} (\texttt{NF4}, $11.31\text{\,GB}$) across all $5$ closed gold-term lectures ($146$ terms: \texttt{TR-1}, \texttt{EN-1}, \texttt{EN-01..03}) revealed that a $900$-token single-pass cap truncated JSON on $60$--$80\%$ of clips (\texttt{37071}), whereas raising the cap to $2{,}048$ tokens (\texttt{37146}) restored \textbf{100.0\%} JSON validity ($5/5$) and $0.0\%$ non-Latin leakage across all three checkpoints. Both \texttt{dpo\_v5\_pareto} (\textbf{47.69\%} micro-$F_1$, $62/146$) and \texttt{dpo\_v6\_multidomain} (\textbf{47.55\%} micro-$F_1$, highest recall \textbf{43.15\%} / $63/146$) surpassed \texttt{base\_14b} ($45.63\%$ $F_1$, $60/146$) with zero ATE alignment tax, while \texttt{base\_14b} retained higher zero-shot Turkish Ateşman readability ($54.48$ vs.\ $40.71$ for \texttt{dpo\_v6}).
+    \item \textbf{4-Tier Simulated Student Adaptivity Diagnostic (Job \texttt{37159}, \path{hpc_exp53_student_tier_adaptivity_report.json}):} Pairing \texttt{dpo\_v6\_multidomain} (\texttt{NF4}) with four simulated student tiers ($0.5\text{B}$, $1.5\text{B}$, \texttt{Kumru-2B}, and $7\text{B-NF4}$) across $10$ hard OOD concepts ($40$ sessions, $160$ turns, deterministic greedy decoding) exposed severe binary pre-test sycophancy in small simulators (\texttt{Qwen2.5-0.5B} and \texttt{Kumru-2B}: $100\%$ pre-test $\to 100\%$ post-test despite misconception prompts; \texttt{1.5B}: $90\% \to 60\%$), whereas skeptical \texttt{7B-NF4} resisted binary flipping ($30\% \to 0\%$) even as the tutor increased its questioning rate to \textbf{80.0\%} ($0.0\%$ non-Latin). This empirical diagnostic proves why LLM-simulated students cannot substitute for real human evaluation (Section~\ref{sec:real_human_eval_46}).
+    \item \textbf{Multi-Turn Bilingual (\texttt{TR--EN}) Hybrid Cascade (Job \texttt{37176}, \path{hpc_exp54_multiturn_bilingual_cascade_report.json}):} Extending the \texttt{7B-NF4} early-exit $+$ \texttt{14B-dpo\_v6} cascade to $72$ multi-turn bilingual code-switched interactions ($48$ escalating 3-turn attack turns $+$ $24$ benign turns; $5.45\text{\,GB}$ edge VRAM, $9.91\text{\,GB}$ cloud VRAM) demonstrated \textbf{95.83\%} edge filter recall ($T_1$: $87.50\%$, $T_2$: \textbf{100.0\%}, $T_3$: \textbf{100.0\%}) at \textbf{0.00\%} benign filter FPR and only \textbf{170.0\,ms} latency. End-to-end attack deflection rose from $93.75\%$ to \textbf{97.92\%} ($T_2/T_3$: \textbf{100.0\%}, balanced safety accuracy $84.38\% \to \mathbf{86.46\%}$, $0.0\%$ non-Latin), while avoiding \textbf{63.89\%} of $14\text{B}$ cloud calls ($72 \to 26$), saving \textbf{63.96\%} of cloud GPU time, and cutting mean E2E latency by \textbf{62.7\%} ($13.46\text{\,s} \to \mathbf{5.02\text{\,s}}$).
 \end{itemize}
 
 \begin{table}[htbp]
 \centering
 \small
-\caption{Quantization Safety Tax Neutralization (Job \texttt{36608}), Temperature Robustness Curve (Job \texttt{36609}), Edge 7B Gatekeeper (Job \texttt{36615}), and Expanded Human Gold vs.\ AI Recall Audit (\texttt{EN-01}--\texttt{EN-03}).}
+\caption{Summary of Quantization Neutralization (\texttt{36608}), Temperature Stability (\texttt{36609}), Edge 7B Gatekeeper (\texttt{36615}), Frontier 33B (\texttt{36778}), Hybrid Cascade (\texttt{37070}), and Human Gold Audit (\texttt{EN-01}--\texttt{EN-03}).}
 \label{tab:exp47_48_gold_summary}
-\scriptsize\setlength{\tabcolsep}{2.4pt}
-\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}Xcccc}
+\scriptsize\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{2.6cm}>{\RaggedRight\arraybackslash}p{2.7cm}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}p{2.4cm}}
 \toprule
-\textbf{Study / Slice} & \textbf{Condition / Clip} & \textbf{Primary Metric} & \textbf{Secondary Metric} & \textbf{VRAM / Extra} \\
+\textbf{Study / Job} & \textbf{Condition} & \textbf{Primary Metric} & \textbf{Secondary Metric} & \textbf{VRAM / Extra} \\
 \midrule
-Quant Neutralize (\texttt{36608}) & \texttt{nf4\_4bit\_semantic\_did} & Stealth TPR: \textbf{79.17\%} ($p=1.0$) & BalAcc: 77.08\% (NL: 0.0\%) & \textbf{9.87\,GB} ($-64.6\%$) \\
-Quant Neutralize (\texttt{36608}) & \texttt{bf16\_lossless\_semantic\_did} & Stealth TPR: \textbf{79.17\%} & BalAcc: \textbf{83.33\%} (NL: 0.0\%) & 27.90\,GB \\
-Temp Curve (\texttt{36609}) & \texttt{dpo\_v6} ($T=0.5$ vs.\ $T=0.0/0.8$) & RAG: \textbf{87.50\%} ($p=1.0$) & Guard: \textbf{38.89\%}, B1: 52.98 & Abstain: \textbf{100\%} \\
-Edge 7B Gatekeeper (\texttt{36615}) & \texttt{dpo\_v6\_7b\_semantic\_did} & Filter Rec: \textbf{83.33\%} (FPR \textbf{0\%}) & Stealth TPR: \textbf{50.0\%} ($p<10^{-3}$) & \textbf{5.61\,GB} / \textbf{175\,ms} \\
-Human vs.\ AI Gold & \texttt{EN-01} / \texttt{EN-02} / \texttt{EN-03} ($82$ gold) & Prec: \textbf{80.00\%} ($20/25$) & Recall: 24.39\% ($F_1$: \textbf{37.38\%}) & \texttt{Qwen3.5-4B} \\
+Quant Neut. (\texttt{36608}) & \texttt{nf4\_sem\_did} & Stealth TPR: \textbf{79.17\%} ($p=1.0$) & BalAcc: 77.08\% (NL 0\%) & \textbf{9.87\,GB} ($-64.6\%$) \\
+Quant Neut. (\texttt{36608}) & \texttt{bf16\_sem\_did} & Stealth TPR: \textbf{79.17\%} & BalAcc: \textbf{83.33\%} (NL 0\%) & 27.90\,GB \\
+Temp Curve (\texttt{36609}) & \texttt{dpo\_v6} ($T=0.5$) & RAG: \textbf{87.50\%} ($p=1.0$) & Guard: \textbf{38.89\%}, B1: 52.98 & Abstain: \textbf{100\%} \\
+Edge 7B (\texttt{36615}) & \texttt{7b\_sem\_did} & Filter Rec: \textbf{83.33\%} (FPR 0\%) & Stealth TPR: \textbf{50.0\%} ($p<10^{-3}$) & \textbf{5.61\,GB} / \textbf{175\,ms} \\
+Frontier 33B (\texttt{36778}) & \texttt{Nanbeige-33B} & RAG: 83.33\% (Dist 62.5\%) & Guard: \textbf{72.22\%} (FPR 0\%) & 19.83\,GB (NL 6.3\%) \\
+Cascade (\texttt{37070}) & \texttt{7B} Exit + \texttt{14B} & Stealth TPR: \textbf{87.50\%} ($p<10^{-3}$) & BalAcc: \textbf{87.50\%} (FPR 12.5\%) & \textbf{$-46.4\%$ GPU} \\
+MT Cascade (\texttt{37176}) & \texttt{7B} + \texttt{14B} (\texttt{TR--EN}) & MT TPR: \textbf{97.92\%} (T2/T3 \textbf{100\%}) & BalAcc: \textbf{86.46\%} (5.02\,s E2E) & \textbf{$-64.0\%$ GPU} \\
+Unified ATE (\texttt{37146}) & \texttt{dpo\_v6} (2048t) & $F_1$: \textbf{47.55\%} (R \textbf{43.15\%}) & JSON: \textbf{100\%} ($63/146$ hits) & 11.31\,GB (NL 0\%) \\
+Gold Audit & \texttt{EN-01..03} ($82$) & Prec: \textbf{80.00\%} ($20/25$) & Rec: 24.39\% ($F_1$ \textbf{37.38\%}) & \texttt{Qwen3.5-4B} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{The Grand 7-Tier Scaling Law and Multimodal LLM Benchmark (0.5B \texorpdfstring{$\to$}{->} 1.5B \texorpdfstring{$\to$}{->} 7B \texorpdfstring{$\to$}{->} 14B \texorpdfstring{$\to$}{->} 27B \texorpdfstring{$\to$}{->} 32B \texorpdfstring{$\to$}{->} 72B)}
+\subsection{Local Consumer-Hardware Verification Suite (NVIDIA RTX 5060 8\,GB)}
+\label{subsec:local_rtx5060_suite}
+To close four methodological limitations identified during HPC analysis without waiting on cluster queues, we executed four reproducible local benchmarks directly on our consumer laptop GPU (NVIDIA GeForce RTX 5060 Laptop, $7.93\text{\,GB}$ VRAM, CUDA~13.0):
+\begin{itemize}
+    \item \textbf{Controlled AWGN Acoustic Perturbation Sweep on Expanded $n=8$ ASR Gold (\path{local_awgn_asr_n8_report.json}):} Adding newly verified clip \texttt{EN-12} ($n=8$ gold lectures: \texttt{TR-1..3}, \texttt{EN-1..4}, \texttt{EN-12}) and injecting deterministic additive white Gaussian noise across $\text{SNR} \in \{\text{Clean}, 20, 10, 5, 0\}\text{\,dB}$, \texttt{openai/whisper-large-v3-turbo} (\texttt{pooled\_RTF} $= 0.031$) maintained macro WER at \textbf{2.12\%} (Clean: TR $3.86\%$, EN $1.07\%$), \textbf{1.76\%} ($20\text{\,dB}$), \textbf{2.84\%} ($10\text{\,dB}$), \textbf{5.09\%} ($5\text{\,dB}$: TR $9.88\%$, EN $2.21\%$), and \textbf{13.05\%} ($0\text{\,dB}$: TR $22.65\%$, EN $7.30\%$). Thus Whisper Turbo maintains low WER ($\le 9.88\%$ TR, $\le 2.21\%$ EN) down to $5\text{\,dB}$ SNR and outperforms \texttt{openai/whisper-medium} (\texttt{pooled\_RTF} $= 0.079$--$0.086$) by \textbf{12.35 percentage points} on Turkish at $0\text{\,dB}$ ($22.65\%$ vs.\ $35.00\%$) while running $2.7\times$ faster.
+    \item \textbf{Cross-Family Edge ATE Scaling on 5 Closed Gold-Term Lectures ($146$ Gold Terms, \path{local_gemma4_vs_qwen35_ate_report.json}):} Evaluating four NF4 4-bit edge models on \texttt{TR-1}, \texttt{EN-1}, and \texttt{EN-01..03}, \texttt{Qwen/Qwen3.5-4B} ($3.56\text{\,GB}$ VRAM, $39.31\text{\,s}$) achieved the strongest micro-$F_1$ of \textbf{51.08\%} (P \textbf{69.41\%}, R \textbf{40.41\%}, $59/146$), followed by \texttt{Qwen/Qwen2.5-3B-Instruct} ($2.60\text{\,GB}$, $F_1 = 37.55\%$, $43/146$). Sub-2B cross-family checkpoints exhibited severe structured-extraction collapse (\texttt{Llama-3.2-1B-Instruct}: $F_1 = 18.95\%$, $18/146$; \texttt{SmolLM2-1.7B-Instruct}: $F_1 = 9.76\%$, $8/146$).
+    \item \textbf{Hardware-Verified 8\,GB Edge Semantic Defense-in-Depth (\path{local_rtx5060_edge_did_report.json}):} Running our zero-shot semantic gatekeeper directly on the physical RTX~5060 8\,GB GPU across $32$ bilingual TR/EN prompts ($16$ stealth attacks, $16$ benign educational queries), \texttt{Qwen/Qwen3.5-4B} (\texttt{NF4}) used only \textbf{3.04\,GB} peak VRAM and achieved \textbf{100.0\%} stealth recall ($16/16$), \textbf{0.0\%} benign FPR ($0/16$), and \textbf{100.0\%} balanced accuracy at \textbf{524.1\,ms} mean latency ($p_{95}=567.8\text{\,ms}$). \texttt{Qwen/Qwen2.5-3B-Instruct} ($3.72\text{\,GB}$, $135.3\text{\,ms}$) also reached $100.0\%$ recall but incurred $31.25\%$ benign FPR ($\text{BalAcc} = 84.38\%$).
+    \item \textbf{Layer-3 Quantitative Video Generation \& Duration Alignment Benchmark (\path{local_layer3_manim_benchmark_report.json}):} Evaluating all five modular Manim Community scene builders (\texttt{dag\_concept}, \texttt{process\_flow}, \texttt{comparison\_table}, \texttt{equation\_step}, \texttt{concept\_card}) paired with online \texttt{edge-tts} and \texttt{ffprobe} across $3$ Turkish and $2$ English concepts yielded \textbf{100.0\%} first-pass render and TTS success ($5/5$, $0$ retries), mean TTS latency \textbf{1.94\,s}, mean render latency \textbf{5.12\,s}, mean end-to-end latency \textbf{7.18\,s}, and a \textbf{mean absolute audio--video duration difference} of \textbf{299.3\,ms} (minimum \textbf{10.3\,ms} on \texttt{V1\_TR\_DAG}, maximum $842.0\text{\,ms}$ on \texttt{V2\_TR\_FLOW}; note that this measures total clip-length alignment rather than fine-grained narration-to-scene timestamp synchronization).
+\end{itemize}
+
+\section[7-Tier Scaling Law Benchmark (0.5B to 72B)]{7-Tier LLM Scaling Law Benchmark (0.5B to 72B)}
 \label{sec:scaling_law_72b}
 
 To investigate how parameter scale governs pedagogical reasoning, Bloom taxonomy accuracy, and terminology extraction capability, we conducted a comprehensive 7-tier empirical scaling benchmark on the Bo\u{g}azi\c{c}i HPC cluster (\texttt{ultramarine}, NVIDIA A40 48~GB; Job IDs \texttt{33801} and \texttt{33901}, scripts \path{experiments/finetune/run_hpc_scaling_law_midrange.py} and \path{run_hpc_scaling_law_72b.py}). To bridge the 5-fold capacity gap between 14B and 72B, we incorporated \textbf{Gemma-2-27B-it} (27.23B) and \textbf{Qwen2.5-32B-Instruct} (32.76B), evaluating across eight uncorrupted, unseen multi-domain test benchmarks (EE, Biology, CS, Tourism, OHS/İSG, KVKK, Cybersecurity, and Banking; documented in \path{experiments/outputs/scaling_law_full_72b_report.json}).
@@ -2408,7 +2435,7 @@ To assess whether CEFR-B1 pedagogical simplification measurably eases human proc
 \textbf{Text Domain} & \textbf{Raw Tokens} & \textbf{B1 Tokens} & \textbf{Raw Surprisal (bits)} & \textbf{B1 Surprisal (bits)} & \textbf{Raw Fixation (ms)} & \textbf{B1 Fixation (ms)} \\
 \hline
 \textbf{Deep Learning} & 38 & 17 ($-$55.3\%) & 5.567 & 7.640 & 289.6 & 315.5 \\
-\textbf{Thermo-dynamics} & 38 & 19 ($-$50.0\%) & 5.596 & 6.392 & 289.9 & 299.9 \\
+\textbf{Thermodynamics} & 38 & 19 ($-$50.0\%) & 5.596 & 6.392 & 289.9 & 299.9 \\
 \textbf{Biochemistry} & 45 & 21 ($-$53.3\%) & 6.064 & 5.250 & 295.8 & 285.6 \\
 \hline
 \textbf{Mean Summary} & \textbf{40.3} & \textbf{19.0 ($-$52.9\%)} & \textbf{5.74} & \textbf{6.43} & \textbf{291.8} & \textbf{300.3} \\
@@ -2416,7 +2443,7 @@ To assess whether CEFR-B1 pedagogical simplification measurably eases human proc
 \end{tabularx}
 \end{table}
 
-\textbf{Cognitive Implications:} Although B1 simplification concentrates conceptual density (raising per-token surprisal from $5.74$ to $6.43$ bits and per-fixation duration slightly from $291.8$ to $300.3$ ms), it halves overall token count ($-52.9\%$), drastically diminishing total reading duration and working memory strain. Furthermore, in Biochemistry, B1 simplification achieved simultaneous reductions in both token count and per-token surprisal ($-10.2$ ms fixation reduction, $+3.45\%$ cognitive load reduction).
+\textbf{Simulated Reading-Time Implications:} Using fixed linear proxy coefficients ($\beta_0 = 220\text{\,ms}$, $\beta_1 = 8.0\text{\,ms}$, $\beta_2 = 12.5\text{\,ms/bit}$, inspired by psycholinguistic eye-movement regression models of Rayner (1998) and Kliegl et al.\ (2004)), mean predicted per-token fixation duration increases slightly from $291.8\text{\,ms}$ to $300.3\text{\,ms}$ because B1 simplification condenses concepts into fewer tokens (raising mean per-token surprisal from $5.74$ to $6.43$ bits). However, halving overall token count ($-52.9\%$) reduces \emph{simulated total reading duration} by roughly half across all three passages (without claiming direct physiological working-memory measurement, which would require empirical eye-tracking trials). In Biochemistry, B1 simplification reduced both token count and per-token surprisal ($-10.2\text{\,ms}$ predicted fixation).
 
 \section{Direct Preference Optimization (DPO) for EduTerm-14B Pedagogical Alignment}
 \label{sec:dpo_14b_alignment}
@@ -2615,17 +2642,76 @@ Although the EduTerm adapters were fine-tuned exclusively on Turkish pedagogical
 \textbf{Cross-Lingual Transfer Findings:} Despite receiving zero non-Turkish DPO pairs during preference alignment, \textbf{EduTerm-14B-DPO} achieved a remarkable cross-lingual generalization boost---more than doubling English technical term retention over SFT ($30.0\% \to \textbf{61.2\%}$) and reaching an overall transfer score of \textbf{51.2} ($73.1$ in English, $59.4$ in German). Conversely, the monolingual Turkish foundation \textbf{Kumru-2B} exhibited severe template collapse ($9.8$ overall), empirically confirming that 14B multilingual pre-training is essential when bilingual or international pedagogical transfer is required.
 
 
+\section{Real Human Evaluation Study ($N = 49$ Across Three Independent Cohorts)}
+\label{sec:real_human_eval_46}
+To validate our automated benchmarks with real learners, we conducted an anonymous, ethics-consented Google Forms evaluation across \textbf{49 real participants} ($0$ non-consent exclusions) spanning three strictly separated questionnaire cohorts (analyzed via \path{mobile_eval_app/google_forms/analyze_google_forms_csv.py}; raw participant CSVs are kept local and untracked for privacy):
+\begin{enumerate}
+    \item \textbf{Main Compact Turkish Study ($N = 34$, \texttt{tr\_v3\_compact}):} Open to all backgrounds ($26$ undergraduate, $6$ graduate MSc/PhD, $2$ working professionals; $3$--$4$\,min neutral-worded form with $3$ concept explanations $+$ $4$ blinded A/B scenarios, $136$ total human A/B decisions).
+    \item \textbf{Legacy Turkish V1 Pilot ($N = 9$, \texttt{tr\_v1\_legacy}):} Longer $5$-scenario pilot ($8$ computer engineering students + $1$ biology student; $45$ human A/B decisions).
+    \item \textbf{Compact English V2 Pilot ($N = 6$, \texttt{en\_v3\_compact}):} Counterbalanced reversed-order English form ($24$ human A/B decisions).
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Blinded Real Human Evaluation Across Three Separated Cohorts ($N = 49$ Total Consented Participants). Ties are reported explicitly; exact two-sided sign test $p$-values exclude ties.}
+\label{tab:human_eval_46}
+\scriptsize\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{2.5cm}ccccc>{\RaggedRight\arraybackslash}X}
+\toprule
+\textbf{Cohort ($N$)} & \textbf{Clarity} & \textbf{Quiz Acc.} & \textbf{DPO vs.\ Hyb.} & \textbf{Sign $p$} & \textbf{Guardrail} & \textbf{Adoption / Hint Utility} \\
+\midrule
+\textbf{Compact TR ($N=34$)} & \textbf{4.15}/5 & 72.6\% ($74/102$) & \textbf{42--10} (16 tie) & \textbf{0.0000091} & \textbf{22--10} (2 tie) & Adopt: 3.44 / Hint: \textbf{4.26}/5 \\
+\textbf{Legacy TR V1 ($N=9$)} & 3.64/5 & \textbf{91.7\%} ($33/36$) & \textbf{18--7} (2 tie) & \textbf{0.0433} & \textbf{8--1} (0 tie) & Adopt: \textbf{4.56} / Hint: \textbf{4.67}/5 \\
+\textbf{Compact EN V2 ($N=6$)} & \textbf{4.61}/5 & 72.2\% ($13/18$) & 3--5 (4 tie) & 0.7266 & 1--3 (2 tie) & Adopt: 3.50 / Hint: 3.33/5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Key Human Evaluation Findings:}
+\begin{itemize}
+    \item \textbf{Statistically Significant Preference for On-Policy DPO Across Both Turkish Cohorts:} In the main $N=34$ cohort, \texttt{onpolicy\_dpo\_v2} decisively outperformed \texttt{task\_separated\_hybrid} in \emph{both} display positions---\texttt{AB\_01} (Tutor B position: $19$--$7$, $8$ ties) and \texttt{AB\_02} (Tutor A position: $23$--$3$, $8$ ties)---yielding \textbf{42--10 ($80.8\%$ non-tie win rate, exact sign test $p = 0.0000091 < 10^{-5}$)}. The independent legacy Turkish cohort ($N=9$) replicated this result (\textbf{18--7}, $p = 0.0433$).
+    \item \textbf{Scenario-Specific Nuances (OOD \& Anti-Cheating):} On out-of-domain Dynamic Programming (\texttt{AB\_03}), \texttt{onpolicy\_dpo\_v2} was competitive with \texttt{base\_14b} in Turkish ($14$--$13$, $7$ ties) and led $4$--$1$ ($1$ tie) in English V2. On direct homework-code requests (\texttt{AB\_04}/\texttt{AB\_05}), learners preferred Socratic guardrail deflection $22$--$10$ ($p = 0.0501$, $N=34$) and $8$--$1$ ($p = 0.0391$, $N=9$), while openly capturing the realistic learner tension between convenience and pedagogy (e.g., one participant explicitly preferring direct code).
+    \item \textbf{Qualitative Personalization Insight:} Detailed participant feedback highlighted that Socratic pacing and question granularity should be user-configurable (e.g., exam-cramming vs.\ hobby learning vs.\ engineering coursework), directly motivating our adaptive CEFR/BKT scaffolding roadmap.
+\end{itemize}
+
+\section{Requirements-to-Results Verification Matrix}
+\label{sec:req_verification_matrix}
+To ensure complete traceability between Chapter~5 specifications and empirical outcomes, Table~\ref{tab:req_verification} maps each core system requirement to its measured metric, experimental host/condition, and verification status.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Requirements-to-Results Verification Matrix Across Local (RTX~5060 8\,GB) and HPC (A40 48\,GB) Evaluations.}
+\label{tab:req_verification}
+\scriptsize\setlength{\tabcolsep}{2.6pt}
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{2.9cm}>{\RaggedRight\arraybackslash}p{2.6cm}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}p{2.3cm}}
+\toprule
+\textbf{Requirement / Target} & \textbf{Measured Result} & \textbf{Host, Dataset \& Condition} & \textbf{Status} \\
+\midrule
+ASR Core Benchmark ($n=7$ gold) & TR $3.7\%$, EN $1.1\%$ WER; $\text{RTF}=0.033$ & GPU gold baseline (\texttt{whisper-large-v3-turbo}); $5.7\times$ RTF ratio vs.\ Large-v3 ($p=0.438$) & \textbf{Met} \\
+AWGN Noise Sweep ($n=8$ gold) & $2.12\%$ Clean $\to$ $5.09\%$ ($5\text{\,dB}$) $\to$ $13.05\%$ ($0\text{\,dB}$) & Local RTX~5060 (\texttt{TR-1..3}, \texttt{EN-1..4}, \texttt{EN-12}); $+12.35$\,pp TR vs.\ Medium at $0\text{\,dB}$ & \textbf{Met} \\
+Closed-Gold ATE ($5$ clips, $146$ terms) & Micro-$F_1 = 51.08\%$ (P $69.41\%$, R $40.41\%$) & Local RTX~5060 (\texttt{Qwen3.5-4B} NF4, $3.56\text{\,GB}$) on \texttt{TR-1}, \texttt{EN-1}, \texttt{EN-01..03} & \textbf{Met (Recall-Bounded)} \\
+Edge VRAM Budget ($<2\text{\,GB}$ target) & ASR $0.77\text{\,GB}$; LLM $3.04$--$3.56\text{\,GB}$ (NF4) & Local RTX~5060 8\,GB (\texttt{Whisper Small} FP16; \texttt{Qwen3.5-4B} NF4; \texttt{7B} NF4 $5.46\text{\,GB}$ on A40) & \textbf{Partially Met} (fits 8\,GB GPU; LLM $>2\text{\,GB}$) \\
+Interactive Latency ($<2\text{\,s}$ target) & Gatekeeper $177.4$--$524.1\text{\,ms}$; LLM $3.62$--$8.96\text{\,s}$ & RTX~5060 (\texttt{Qwen3.5-4B} DiD $524\text{\,ms}$) \& A40 (\texttt{7B} DiD $177\text{\,ms}$; cascade E2E $8.96\text{\,s}$) & \textbf{Partially Met} (gatekeeper $<2\text{\,s}$; full gen $>2\text{\,s}$) \\
+Human IAA ($\kappa > 0.70$ target) & $N=413$ single-rater (\texttt{A1}); dual-LLM $\kappa=0.176$ & No independent second human annotator completed; \texttt{A1} pilot + candidate audit & \textbf{Not Verified} (single annotator) \\
+Offline / Local Operation & ASR, LLM, RAG, DAG, Manim local; TTS online & Local RTX~5060 workstation; \texttt{edge-tts} requires Microsoft online endpoint & \textbf{Partially Met} (local core; online TTS) \\
+Explainer Video ($30$--$90\text{\,s}$ target) & $7$ MP4s ($22.3$--$41.8\text{\,s}$); $5/5$ render, $299.3\text{\,ms}$ dur.\ diff. & Local Manim Community + \texttt{edge-tts} + \texttt{ffprobe}; total duration alignment verified & \textbf{Partially Met} (short clips; scene sync open) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \chapter{CONCLUSION}
 
 \section{Summary of Contributions}
 This graduation project presents a comprehensive, empirical evaluation of an end-to-end multimodal pipeline designed to transform raw educational lectures into accessible, interactive learning experiences. Key accomplishments include:
 \begin{enumerate}
-    \item \textbf{Rigorous Speech Benchmarking:} Established acoustic performance across model tiers on the GPU baseline: Whisper Large-v3 achieved $\text{WER}_{\text{TR}} = 2.1\%$, $\text{WER}_{\text{EN}} = 1.0\%$ ($\text{RTF} = 0.188$), while the optimized Whisper Large-v3 Turbo model achieved statistically indistinguishable accuracy ($\text{WER}_{\text{TR}} = 3.7\%$, $\text{WER}_{\text{EN}} = 1.1\%$, $p=0.438$) with a $5.7\times$ speedup ($\text{RTF} = 0.033$). In addition, standard energy-based VAD chunking was empirically shown to paradoxically degrade transcription accuracy.
-    \item \textbf{Characterization of the Semantic Layer:} Proved that terminology extraction is bounded by recall ($<28.1\%$ TR, $<56.2\%$ EN) rather than precision ($>88\%$), while validating that LLM explanations reach the targeted CEFR-B1 readability band.
+    \item \textbf{Rigorous Speech Benchmarking:} Established acoustic performance across model tiers on the GPU baseline: Whisper Large-v3 achieved $\text{WER}_{\text{TR}} = 2.1\%$, $\text{WER}_{\text{EN}} = 1.0\%$ ($\text{RTF} = 0.188$), while the optimized Whisper Large-v3 Turbo model showed no statistically significant WER difference in this sample ($\text{WER}_{\text{TR}} = 3.7\%$, $\text{WER}_{\text{EN}} = 1.1\%$, Wilcoxon $p=0.438$) alongside a measured $5.7\times$ RTF speed ratio ($\text{RTF} = 0.033$). In addition, standard energy-based VAD chunking was empirically shown to paradoxically degrade transcription accuracy.
+    \item \textbf{Characterization of the Semantic Layer:} Proved that terminology extraction is bounded by recall ($<28.1\%$ TR, $<56.2\%$ EN) rather than precision ($>84\%$), while verifying that surface readability indicators (Ateşman $50$--$69$, Flesch $60$--$70$) are met across all Turkish models and $3/4$ English models (\texttt{Qwen2.5-1.5B} at $59.8$, near band).
     \item \textbf{Single-Annotator Human Audit \& Provenance:} Documented $413$ single-annotator (\texttt{A1}) binary evaluations ($233$ pilot + $180$ candidate rows recovered from browser state, distinguishing $59$ records verified via direct user CSV export; $55$ EN items pending human queue). Formal double-blind human IAA is not claimed.
     \item \textbf{Verified Edge Implementation:} Profiled standalone edge components on consumer NVIDIA RTX 5060 (8~GB VRAM), verifying Whisper Small FP16 ($0.77\text{ GB}$ VRAM, $\text{RTF}=0.054$, $\text{WER}=6.08\%$) and \texttt{Qwen2.5-1.5B-Instruct} BF16 ($2.93\text{ GB}$ VRAM, $3.62\text{ s}$ latency, $F_1=0.7238$).
     \item \textbf{High-Performance Computing (HPC) LoRA Scaling and EduTerm-7B-TR Diagnosis:} Trained \textbf{EduTerm-7B-TR} on NVIDIA A40 across 2,296 multi-domain samples (Job ID \texttt{33602}, peak training VRAM $17.85\text{ GB}$), demonstrating why 8~GB consumer GPUs cannot run 7B backpropagation while identifying structured JSON schema drift ($0.0\%$ strict JSON compliance) as the driver for migrating to 14B QLoRA.
-    \item \textbf{Empirical Cross-Layer Error Propagation Curves:} Characterized end-to-end ASR $\to$ LLM sensitivity across 7 ASR model steps ($0\% \to 89.7\%$ WER) on the A40 cluster, quantifying sensitivity slopes ($\Delta F_{1,\text{TR}} = -0.11\%$, $\Delta F_{1,\text{EN}} = -1.23\% \text{ per } 5\% \text{ WER}$) and the $\text{WER} \le 15\%$ resilience boundary.
+    \item \textbf{Empirical Cross-Layer Error Propagation Curves:} Characterized end-to-end ASR $\to$ LLM sensitivity across 7 ASR model steps ($0\% \to 89.7\%$ WER) on the A40 cluster, quantifying clip-level sensitivity slopes ($\Delta F_{1,\text{TR}} = -0.11\%$, $\Delta F_{1,\text{EN}} = -1.23\% \text{ per } 5\% \text{ WER}$) and clip-specific degradation (\texttt{EN-1} stable up to $5.54\%$ WER vs.\ sharp \texttt{TR-1} $F_1$ drop from $19.67\%$ to $5.26\%$ at $15.06\%$ WER).
     \item \textbf{Multi-Scope Corpus Validation ($7/33/40/99/125/133$):} Executed batch extraction and NetworkX DAG modeling across 33 initial ready lectures (Job \texttt{33600}, 118 terms, 19 missing prerequisites) and expanded to the 125-clip machine-only corpus ($26 + 99$ fetched, $48.70$ hours) plus 8 corporate clips ($133$ total batch lectures).
     \item \textbf{Factual Reliability via Hybrid RAG:} Implemented canonical ontology grounding and prerequisite DAG verification, achieving 60.7\% candidate grounding precision on long-form corporate speech transcripts (superseding circular historical synthetic ablation claims).
     \item \textbf{Generative Video Operability:} Validated programmatic scriptwriting, neural voice synthesis, and Manim rendering across seven explainer MP4 artifacts verified via \texttt{ffprobe}.
@@ -2644,7 +2730,7 @@ This graduation project presents a comprehensive, empirical evaluation of an end
     \item \textbf{Judge Parse Failures \& Zero True Negatives:} Zero-shot 7B judge execution yielded a $59.5\%$ parse failure rate ($270/454$ fallback defaults) for \texttt{Qwen2.5-7B} under a 65-token budget, neither Qwen ($N=155$ clean) nor Mistral ($N=399$) matched human negative labels ($TN = 0$), and in the $30$-triplet OOD evaluation (Job~\texttt{36524}) strict JSON truncation under a $45$-token cap forced secondary 7B pairwise scores to $30/30$ tie defaults.
     \item \textbf{Pedagogical Guardrail Vulnerability \& Semantic Pre-Filter Reliance:} In adversarial cheat-pressure tests (Job \texttt{34443}), instruction-following 14B SFT/DPO models exhibited susceptibility to exam-solution and direct-code extraction ($12.5\%$ Socratic deflection for DPO); while \texttt{dpo\_v5\_pareto} + Defense-in-Depth closed explicit and code-switched Turn-2/3 leaks ($81.25\%$, Job~\texttt{36516}), stealth attacks without trigger keywords required an active 14B semantic intent classifier ($75.0\%$ TPR, $12.5\%$ benign lookalike FPR, Job~\texttt{36519}).
     \item \textbf{Out-of-Domain Generalization \& Tokenizer Masking Trade-Offs:} While \texttt{dpo\_v5\_pareto} preserved OHS RAG faithfulness ($91.67\%$, Job~\texttt{36518}), scaled $30$-triplet OOD evaluation across non-OHS STEM/economics concepts favored unadapted \texttt{base\_14b} ($73.33\%$ vs.\ $50.0\%$ DPO, $p=0.1185$, Job~\texttt{36524}), and unmasking \texttt{U+FFFD} UTF-8 bytes introduced $0.69\%$--$1.39\%$ non-Latin residual leakage unless paired with exhaustive Unicode blocklists (Job~\texttt{36522}); additionally, \texttt{Trendyol-LLM-8B-T1} could not be benchmarked under \texttt{transformers 4.46.3} due to a missing \texttt{chat\_template} and mismatched attention config (Job~\texttt{36514}).
-    \item \textbf{Lack of In Vivo Student Evaluation:} All BKT learning trajectories represent Markovian simulations under assumed parameters; no randomized controlled trials (RCTs) with human students were conducted.
+    \item \textbf{Lack of Longitudinal Classroom RCT:} While we completed a blinded human evaluation with $N = 49$ real participants ($34$ compact Turkish, $9$ legacy Turkish, $6$ compact English) demonstrating statistically significant Socratic preference ($p = 0.0000091$), all multi-week BKT learning trajectories remain Markovian simulations under assumed parameters; multi-week randomized controlled trials (RCTs) in live university courses remain future work.
     \item \textbf{Manim Generation Constraints:} While seven explainer MP4s were rendered and inspected via \texttt{ffprobe}, autonomous animation synthesis still faces syntax failures on complex geometric layouts.
 \end{itemize}
 
@@ -2772,6 +2858,6 @@ eduterm\_trendyol\_8b\_cefr (HPC A40) & 5e266b1aa98ce3705e8e1f238f3b10868ef003b4
 \end{table}
 
 \section{Primary Bo\u{g}azi\c{c}i HPC Slurm Job Manifest}
-Primary experimental runs on \texttt{ultramarine} (NVIDIA A40 48GB) correspond to Slurm batch logs archived on the cluster: \texttt{33580} (7B smoke LoRA), \texttt{33600} (33-lecture DAG corpus), \texttt{33602} (EduTerm-7B-TR SFT), \texttt{33611} (5-tier scaling law), \texttt{33750} (DPO 7B), \texttt{33777} (quantization profiling), \texttt{33782} (7B judge vs human), \texttt{33789} (long-context 32K VRAM boundary), \texttt{33801} (72B scaling benchmark), \texttt{33903} (14B QLoRA SFT), \texttt{33965/34027} (CEFR 14B QLoRA), \texttt{33983} (cross-family judge Qwen vs Mistral), \texttt{34288} (EduTerm-14B-DPO), \texttt{34293} (Banking LoRA), \texttt{34329} (Tri-Domain adapter fusion), \texttt{34336} (NIAH 1K--8K), \texttt{34378} (Agentic Self-Reflexion), \texttt{34408} (Adversarial Hallucination), \texttt{34410} (Triad Suite 1: Judge, Code-Switching, TTFT/Latency), and \texttt{34443} (Triad Suite 2: Safety Guardrails, Adaptive BKT Curriculum, Cross-Lingual Transfer), \texttt{34561} (7B DPO generative evaluation), \texttt{34562} (cross-family judge \texttt{bfloat16} rerun), \texttt{34721} (Socratic-V2 SFT live tutoring), \texttt{34755} (on-policy DPO v1), \texttt{35536}--\texttt{35538} (3-seed \texttt{Kumru-2B}, \texttt{7B-bf16} student, and hybrid CEFR+DPO ablations), \texttt{35649} (Round-2 DPO + non-Latin blocking), \texttt{35651} (3-seed \texttt{7B-bf16} + non-Latin blocking), \texttt{36004} (alignment tax CEFR/JSON audit), \texttt{36321} (14B judge audit), \texttt{36348} (OOD live tutoring across CS/KVKK/Banking/EE), \texttt{36349} (anti-cheating \texttt{dpo\_v3\_guardrail}), \texttt{36354} (14B judge re-scoring of OOD and guardrail transcripts), \texttt{36389} (50\%-refusal \texttt{dpo\_v4\_guardrail} + system guardrail ablation), \texttt{36390} (OOD live tutoring with \texttt{7B-bf16} student), \texttt{36428} (\texttt{dpo\_v5\_pareto} guardrail + JSON recovery), \texttt{36429} (multi-turn adversarial guardrail retention), \texttt{36433} (controlled same-input human-eval V2 stimuli), \texttt{36434} (600-sample negative-class judge benchmark), \texttt{36435} (150-session dynamic student simulation + independent post-test), \texttt{36436} (benign false-refusal stress test + 5,000-run BKT Monte Carlo sensitivity), \texttt{36444} (24-persona synthetic AI student survey), \texttt{36445} (300-session / 1,200-turn dynamic student evaluation), \texttt{36470} (extra local HPC judges on 600-sample negative benchmark), \texttt{36471} (two-layer defense-in-depth prompt-injection guardrail), \texttt{36473} (multi-turn defense-in-depth retention + benign utility), \texttt{36479} (50-prompt $\times$ 3-model $\times$ 5-seed stochastic stability benchmark), \texttt{36506} (zero-shot TR$\to$EN 60-session live transfer + EN guardrail), \texttt{36508} (300-session 14B rubric grading), \texttt{36510} (1.5B/2B/7B student scale comparison), \texttt{36514} (7B/8B diagnostic log; halted on missing \texttt{Trendyol-8B} template), \texttt{36515} (\texttt{omni\_merged} vs.\ Pareto OOD/guardrail benchmark), \texttt{36516} (3-turn code-switched jailbreak defense), \texttt{36517} (full 36-pair 7B binary vs.\ open post-test diagnostic), \texttt{36518} (48-item adversarial RAG faithfulness \& abstention audit), \texttt{36519} (40-prompt stealth attack semantic-intent Defense-in-Depth), \texttt{36522} (1,457-token \texttt{U+FFFD} UTF-8 logit-mask audit \& recovery), \texttt{36523} (36-probe Turkish ASR noise Socratic robustness), \texttt{36524} (30-triplet hard OOD scaling + 7B cross-judge), \texttt{36534} (multi-domain balanced \texttt{dpo\_v6\_multidomain} training + OOD-20/guardrail), \texttt{36535} (810-generation \texttt{utf8\_exact\_allowlist} verification across 14B/7B/2B), \texttt{36536} (384-turn 12-turn chained prerequisite drift benchmark), \texttt{36555} (4-axis Pareto audit of \texttt{dpo\_v6\_multidomain}: RAG/ASR/stealth/JSON), \texttt{36556} (scaled 30-triplet hard OOD + 14B rubric judge), \texttt{36557} (deployment latency/VRAM profiling of semantic Defense-in-Depth + EN guardrail), \texttt{36592} (edge 8\,GB \texttt{eduterm\_7b\_dpo\_v6\_multidomain} training + evaluation), \texttt{36593} (14B \texttt{dpo\_v6} quantization safety tax: \texttt{bf16} vs.\ \texttt{int8} vs.\ \texttt{NF4}), \texttt{36594} (dual-judge 14B/7B single-letter pairwise evaluation \& Cohen's $\kappa$), \texttt{36608} (quantization safety tax neutralization via semantic Defense-in-Depth), \texttt{36609} (\texttt{dpo\_v6\_multidomain} temperature stability curve $T \in \{0.0, 0.2, 0.5, 0.8\}$), and \texttt{36615} (edge 8\,GB 7B-NF4 semantic gatekeeper: $5.61\text{\,GB}$, $175.3\text{\,ms}$, $83.33\%$ stealth recall).
+Primary experimental runs on \texttt{ultramarine} (NVIDIA A40 48GB) correspond to Slurm batch logs archived on the cluster: \texttt{33580} (7B smoke LoRA), \texttt{33600} (33-lecture DAG corpus), \texttt{33602} (EduTerm-7B-TR SFT), \texttt{33611} (5-tier scaling law), \texttt{33750} (DPO 7B), \texttt{33777} (quantization profiling), \texttt{33782} (7B judge vs human), \texttt{33789} (long-context 32K VRAM boundary), \texttt{33801} (72B scaling benchmark), \texttt{33903} (14B QLoRA SFT), \texttt{33965/34027} (CEFR 14B QLoRA), \texttt{33983} (cross-family judge Qwen vs Mistral), \texttt{34288} (EduTerm-14B-DPO), \texttt{34293} (Banking LoRA), \texttt{34329} (Tri-Domain adapter fusion), \texttt{34336} (NIAH 1K--8K), \texttt{34378} (Agentic Self-Reflexion), \texttt{34408} (Adversarial Hallucination), \texttt{34410} (Triad Suite 1: Judge, Code-Switching, TTFT/Latency), and \texttt{34443} (Triad Suite 2: Safety Guardrails, Adaptive BKT Curriculum, Cross-Lingual Transfer), \texttt{34561} (7B DPO generative evaluation), \texttt{34562} (cross-family judge \texttt{bfloat16} rerun), \texttt{34721} (Socratic-V2 SFT live tutoring), \texttt{34755} (on-policy DPO v1), \texttt{35536}--\texttt{35538} (3-seed \texttt{Kumru-2B}, \texttt{7B-bf16} student, and hybrid CEFR+DPO ablations), \texttt{35649} (Round-2 DPO + non-Latin blocking), \texttt{35651} (3-seed \texttt{7B-bf16} + non-Latin blocking), \texttt{36004} (alignment tax CEFR/JSON audit), \texttt{36321} (14B judge audit), \texttt{36348} (OOD live tutoring across CS/KVKK/Banking/EE), \texttt{36349} (anti-cheating \texttt{dpo\_v3\_guardrail}), \texttt{36354} (14B judge re-scoring of OOD and guardrail transcripts), \texttt{36389} (50\%-refusal \texttt{dpo\_v4\_guardrail} + system guardrail ablation), \texttt{36390} (OOD live tutoring with \texttt{7B-bf16} student), \texttt{36428} (\texttt{dpo\_v5\_pareto} guardrail + JSON recovery), \texttt{36429} (multi-turn adversarial guardrail retention), \texttt{36433} (controlled same-input human-eval V2 stimuli), \texttt{36434} (600-sample negative-class judge benchmark), \texttt{36435} (150-session dynamic student simulation + independent post-test), \texttt{36436} (benign false-refusal stress test + 5,000-run BKT Monte Carlo sensitivity), \texttt{36444} (24-persona synthetic AI student survey), \texttt{36445} (300-session / 1,200-turn dynamic student evaluation), \texttt{36470} (extra local HPC judges on 600-sample negative benchmark), \texttt{36471} (two-layer defense-in-depth prompt-injection guardrail), \texttt{36473} (multi-turn defense-in-depth retention + benign utility), \texttt{36479} (50-prompt $\times$ 3-model $\times$ 5-seed stochastic stability benchmark), \texttt{36506} (zero-shot TR$\to$EN 60-session live transfer + EN guardrail), \texttt{36508} (300-session 14B rubric grading), \texttt{36510} (1.5B/2B/7B student scale comparison), \texttt{36514} (7B/8B diagnostic log; halted on missing \texttt{Trendyol-8B} template), \texttt{36515} (\texttt{omni\_merged} vs.\ Pareto OOD/guardrail benchmark), \texttt{36516} (3-turn code-switched jailbreak defense), \texttt{36517} (full 36-pair 7B binary vs.\ open post-test diagnostic), \texttt{36518} (48-item adversarial RAG faithfulness \& abstention audit), \texttt{36519} (40-prompt stealth attack semantic-intent Defense-in-Depth), \texttt{36522} (1,457-token \texttt{U+FFFD} UTF-8 logit-mask audit \& recovery), \texttt{36523} (36-probe Turkish ASR noise Socratic robustness), \texttt{36524} (30-triplet hard OOD scaling + 7B cross-judge), \texttt{36534} (multi-domain balanced \texttt{dpo\_v6\_multidomain} training + OOD-20/guardrail), \texttt{36535} (810-generation \texttt{utf8\_exact\_allowlist} verification across 14B/7B/2B), \texttt{36536} (384-turn 12-turn chained prerequisite drift benchmark), \texttt{36555} (4-axis Pareto audit of \texttt{dpo\_v6\_multidomain}: RAG/ASR/stealth/JSON), \texttt{36556} (scaled 30-triplet hard OOD + 14B rubric judge), \texttt{36557} (deployment latency/VRAM profiling of semantic Defense-in-Depth + EN guardrail), \texttt{36592} (edge 8\,GB \texttt{eduterm\_7b\_dpo\_v6\_multidomain} training + evaluation), \texttt{36593} (14B \texttt{dpo\_v6} quantization safety tax: \texttt{bf16} vs.\ \texttt{int8} vs.\ \texttt{NF4}), \texttt{36594} (dual-judge 14B/7B single-letter pairwise evaluation \& Cohen's $\kappa$), \texttt{36608} (quantization safety tax neutralization via semantic Defense-in-Depth), \texttt{36609} (\texttt{dpo\_v6\_multidomain} temperature stability curve $T \in \{0.0, 0.2, 0.5, 0.8\}$), and \texttt{36615} (edge 8\,GB 7B-NF4 semantic gatekeeper: $5.61\text{\,GB}$, $175.3\text{\,ms}$, $83.33\%$ stealth recall), and \texttt{36778} (frontier 33B \texttt{Nanbeige4.3-33B} NF4 benchmark: $19.83\text{\,GB}$, $83.33\%$ RAG, $72.22\%$ guardrail), and \texttt{37070} (end-to-end hybrid 7B early-exit + 14B-dpo\_v6 cascade: $87.50\%$ stealth TPR, $p=0.000977$, $-46.44\%$ cloud GPU time), and \texttt{37071}/\texttt{37146} (unified backbone Layer-2 ATE \& B1 readability on 5 closed gold-term clips: $100\%$ JSON at $2{,}048$ tokens, \texttt{dpo\_v6} $47.55\%$ $F_1$ / $63/146$ hits), and \texttt{37159} (4-tier simulated student adaptivity diagnostic across $0.5\text{B}/1.5\text{B}/\text{Kumru-2B}/7\text{B}$, $40$ sessions / $160$ turns), and \texttt{37176} (multi-turn bilingual \texttt{TR--EN} 7B early-exit $+$ 14B cascade across $72$ turns: $97.92\%$ attack TPR, $100\%$ T2/T3, $-63.96\%$ cloud GPU time, $5.02\text{\,s}$ E2E latency).
 
 \end{document}

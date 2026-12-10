@@ -24,6 +24,7 @@ if (_authToken) {
 }
 
 let activeTab = "youtube";
+let youtubeInspection = null;
 let selectedFile = null;
 let currentScope = "full";
 let currentResult = null;
@@ -42,11 +43,11 @@ function formatTime(seconds) {
 }
 
 // Toast notification helper
-function showToast(msg, type = "info") {
+function showToast(msg, type = "info", values) {
   const container = document.getElementById("toastContainer");
   const toast = document.createElement("div");
   toast.className = `toast ${type}`;
-  toast.innerText = msg;
+  setUiText(toast, msg, values);
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.opacity = "0";
@@ -68,26 +69,19 @@ window.onYouTubeIframeAPIReady = function () {
 
 // Initialize System Info
 async function loadSystemInfo() {
+  const gpuEl = document.getElementById("gpuText");
+  const pillGpu = document.getElementById("pillGpu");
   try {
     const res = await fetch("/api/system-info");
+    if (!res.ok) throw new Error("Hardware status unavailable");
     const data = await res.json();
-    const gpuEl = document.getElementById("gpuText");
-    const pillGpu = document.getElementById("pillGpu");
-    const dot = pillGpu ? pillGpu.querySelector(".status-dot") : null;
-
-    if (data && data.cuda) {
-      if (gpuEl) gpuEl.innerText = "NVIDIA";
-      if (pillGpu) pillGpu.setAttribute("title", `${data.gpu} (${data.vram_gb} GB VRAM)`);
-      if (dot) dot.classList.add("online");
-    } else {
-      if (gpuEl) gpuEl.innerText = "Intel";
-      if (pillGpu) pillGpu.setAttribute("title", "Intel / CPU Modu (NVIDIA aktif değil)");
-      if (dot) dot.classList.remove("online");
-    }
+    gpuEl.textContent = data.cuda ? "NVIDIA" : "CPU";
+    setUiBinding(pillGpu, "title", data.cuda ? `${data.gpu} (${data.vram_gb} GB VRAM)` : "CPU modu");
+    pillGpu.querySelector(".status-dot").classList.toggle("online", Boolean(data.cuda));
   } catch (err) {
     console.error("System info error:", err);
-    const gpuEl = document.getElementById("gpuText");
-    if (gpuEl) gpuEl.innerText = "Intel";
+    gpuEl.textContent = "—";
+    setUiBinding(pillGpu, "title", "Donanım durumu alınamadı");
   }
 }
 
@@ -105,7 +99,7 @@ async function loadModels() {
         data.llm_models.forEach((m) => {
           const opt = document.createElement("option");
           opt.value = m.id;
-          opt.innerText = m.name;
+          setUiText(opt, m.name);
           if (m.default) opt.selected = true;
           selectLlm.appendChild(opt);
         });
@@ -117,7 +111,7 @@ async function loadModels() {
 }
 
 // YouTube Metadata Inspection
-async function inspectYouTubeUrl() {
+async function inspectYouTubeUrl({ isSample = false } = {}) {
   const input = document.getElementById("ytUrlInput");
   const url = (input.value || "").trim();
   if (!url) {
@@ -131,29 +125,48 @@ async function inspectYouTubeUrl() {
   const thumbEl = document.getElementById("previewThumb");
   const durEl = document.getElementById("previewDuration");
 
-  const origBtnText = btnFetch ? btnFetch.innerText : "Inspect";
-  if (btnFetch) {
-    btnFetch.disabled = true;
-    btnFetch.innerText = "Inspecting...";
-  }
-  titleEl.innerText = "Inspecting video...";
-  authorEl.innerText = "Contacting YouTube...";
-  previewCard.classList.remove("hidden");
+  youtubeInspection?.abort();
+  const inspection = new AbortController();
+  youtubeInspection = inspection;
+  const { signal } = inspection;
+  btnFetch.disabled = true;
+  setUiText(btnFetch, "Inspecting…");
+  previewCard.classList.add("hidden");
 
   try {
+    if (isSample) {
+      const preview = await fetchTranscriptPreview(url, true, signal);
+      if (signal.aborted) return;
+      if (preview) {
+        document.getElementById("resultsView").focus();
+        return;
+      }
+      setLeftSidebarOpen(true);
+      input.focus();
+      showToast("Hazır transkript bulunamadı. Medya panelinden analizi başlatabilirsin.", "info");
+    }
+
+    setUiText(titleEl, "Inspecting video…");
+    setUiText(authorEl, "Contacting YouTube…");
+    thumbEl.removeAttribute("src");
+    durEl.textContent = "—";
+    previewCard.classList.remove("hidden");
+
     const res = await fetch("/api/youtube-info", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
+      signal,
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || `Inspection failed (${res.status})`);
     }
     const info = await res.json();
-    titleEl.innerText = info.title || "YouTube Video";
-    authorEl.innerText = info.channel || "YouTube Channel";
-    durEl.innerText = info.duration ? formatTime(info.duration) : "Full Video";
+    if (signal.aborted) return;
+    setUiFallback(titleEl, info.title, "YouTube Video");
+    setUiFallback(authorEl, info.channel, "YouTube Channel");
+    setUiFallback(durEl, info.duration && formatTime(info.duration), "Full Video");
     if (info.thumbnail) thumbEl.src = info.thumbnail;
 
     if (info.is_restricted) {
@@ -167,10 +180,10 @@ async function inspectYouTubeUrl() {
       showToast("Video metadata retrieved!", "success");
     }
 
-    // Proactively pre-fetch transcript and terminology in the background so player & helper slide are instant
-    fetchTranscriptPreview(url, false);
+    if (!isSample) await fetchTranscriptPreview(url, false, signal);
   } catch (err) {
-    titleEl.innerText = "Could not load video info";
+    if (signal.aborted) return;
+    setUiText(titleEl, "Could not load video info");
     authorEl.innerText = err.message;
     showToast(err.message, "error");
     const tabUpload = document.getElementById("tabUpload");
@@ -179,33 +192,32 @@ async function inspectYouTubeUrl() {
       setTimeout(() => tabUpload.classList.remove("tab-attention-pulse"), 6000);
     }
   } finally {
-    if (btnFetch) {
+    if (youtubeInspection === inspection) {
+      youtubeInspection = null;
       btnFetch.disabled = false;
-      btnFetch.innerText = origBtnText;
+      setUiText(btnFetch, "Inspect");
     }
   }
 }
 
 // Instant Pre-Fetch of Transcript & Terminology before full pipeline run
-async function fetchTranscriptPreview(url, autoActivateTranscript = false) {
+async function fetchTranscriptPreview(url, autoActivateTranscript = false, signal) {
   if (!url) return null;
   try {
-    const res = await fetch(`/api/transcript-preview?url=${encodeURIComponent(url)}`);
+    const res = await fetch(`/api/transcript-preview?url=${encodeURIComponent(url)}`, { signal });
     if (!res.ok) return null;
     const data = await res.json();
+    if (signal?.aborted || document.getElementById("btnRunPipeline").disabled) return null;
     if (data && data.asr && Array.isArray(data.asr.segments)) {
       renderResults(data);
-      if (autoActivateTranscript) {
-        if (typeof setRightSidebarOpen === "function") {
-          setRightSidebarOpen(true);
-        }
-        const transBtn = document.getElementById("subtabTranscriptBtn");
-        if (transBtn) transBtn.click();
+      if (!data.asr.segments.length) {
+        showToast("Türkçe veya İngilizce altyazı bulunamadı. Transkript için analizi başlat.", "info");
       }
+      if (autoActivateTranscript && !overlaySidebars.matches) setRightSidebarOpen(true);
       return data;
     }
   } catch (err) {
-    console.warn("Transcript pre-fetch notice:", err);
+    if (!signal?.aborted) console.warn("Transcript pre-fetch notice:", err);
   }
   return null;
 }
@@ -221,14 +233,19 @@ function setupTabs() {
     activeTab = "youtube";
     tabYt.classList.add("active");
     tabUp.classList.remove("active");
+    tabYt.setAttribute("aria-pressed", "true");
+    tabUp.setAttribute("aria-pressed", "false");
     ytContent.classList.remove("hidden");
     upContent.classList.add("hidden");
   });
 
   tabUp.addEventListener("click", () => {
+    youtubeInspection?.abort();
     activeTab = "upload";
     tabUp.classList.add("active");
     tabYt.classList.remove("active");
+    tabYt.setAttribute("aria-pressed", "false");
+    tabUp.setAttribute("aria-pressed", "true");
     upContent.classList.remove("hidden");
     ytContent.classList.add("hidden");
   });
@@ -241,6 +258,7 @@ function setupUpload() {
   const banner = document.getElementById("fileChosenBanner");
   const chosenName = document.getElementById("chosenFileName");
   const btnClear = document.getElementById("btnClearFile");
+  document.getElementById("btnBrowseMedia").addEventListener("click", () => fileInput.click());
 
   ["dragenter", "dragover"].forEach((evt) => {
     dropZone.addEventListener(evt, (e) => {
@@ -272,7 +290,7 @@ function setupUpload() {
     selectedFile = file;
     chosenName.innerText = `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`;
     banner.classList.remove("hidden");
-    showToast(`Loaded ${file.name}`, "success");
+    showToast("Loaded {file}", "success", { file: file.name });
   }
 
   btnClear.addEventListener("click", (e) => {
@@ -298,13 +316,13 @@ function setupScopePresets() {
 
       if (range === "custom") {
         customGroup.classList.remove("hidden");
-        scopeInfo.innerText = "Custom Interval";
+        setUiText(scopeInfo, "Custom Interval");
       } else {
         customGroup.classList.add("hidden");
         if (range === "full") {
-          scopeInfo.innerText = "Full Duration";
+          setUiText(scopeInfo, "Full Duration");
         } else {
-          scopeInfo.innerText = `First ${parseInt(range) / 60} Minutes`;
+          setUiText(scopeInfo, "First {minutes} Minutes", { minutes: parseInt(range) / 60 });
         }
       }
     });
@@ -314,7 +332,7 @@ function setupScopePresets() {
 // Pipeline Execution & Job Management
 let currentActiveJobId = null;
 
-function subscribeToJobStream(jobId, initialStatus = "Running task...") {
+function subscribeToJobStream(jobId, initialStatus = "Running task...", statusValues) {
   const btnRun = document.getElementById("btnRunPipeline");
   const btnCancel = document.getElementById("btnCancelJob");
   const progressBox = document.getElementById("pipelineProgress");
@@ -326,11 +344,14 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
   let finished = false;
 
   const CLIENT_TIMEOUT_MS = 15 * 60 * 1000; // 15-minute client timeout
-  const timeoutTimer = setTimeout(() => {
-    if (!finished) {
-      finishErr("Job timed out after 15 minutes of inactivity.");
-    }
-  }, CLIENT_TIMEOUT_MS);
+  let timeoutTimer;
+  function resetActivityTimeout() {
+    clearTimeout(timeoutTimer);
+    timeoutTimer = setTimeout(() => {
+      if (!finished) finishErr("Job timed out after 15 minutes of inactivity.");
+    }, CLIENT_TIMEOUT_MS);
+  }
+  resetActivityTimeout();
 
   if (activeEventSource) {
     activeEventSource.close();
@@ -345,12 +366,14 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
   progressBox.classList.remove("hidden");
   barFill.style.width = "10%";
   barFill.style.background = "";
-  statusMsg.innerText = initialStatus;
+  setUiText(statusMsg, initialStatus, statusValues);
 
-  function appendLog(msg) {
+  function appendLog(msg, values) {
     if (!logStream) return;
     const item = document.createElement("div");
-    item.innerText = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    const message = document.createElement("span");
+    setUiText(message, msg, values);
+    item.append(`[${new Date().toLocaleTimeString()}] `, message);
     logStream.appendChild(item);
     logStream.scrollTop = logStream.scrollHeight;
   }
@@ -365,10 +388,18 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
     }
     currentActiveJobId = null;
     barFill.style.width = "100%";
-    statusMsg.innerText = "Completed successfully!";
+    const llm = result?.llm;
+    const unavailable = llm?.status === "unavailable";
+    setUiText(statusMsg, unavailable ? "Transcript ready. Terminology extraction was unavailable." : "Completed successfully!");
     btnRun.disabled = false;
     if (btnCancel) btnCancel.classList.add("hidden");
-    showToast("Speech-to-Terminology pipeline complete!", "success");
+    if (unavailable) {
+      showToast("All available terminology models failed. The transcript is still available.", "warning");
+    } else if (llm?.model && llm.requested_model && llm.model !== llm.requested_model) {
+      showToast("Terminology extracted with {model}.", "success", { model: llm.model });
+    } else {
+      showToast("Speech-to-Terminology pipeline complete!", "success");
+    }
     renderResults(result);
   }
 
@@ -384,7 +415,7 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
     btnRun.disabled = false;
     if (btnCancel) btnCancel.classList.add("hidden");
     barFill.style.background = "var(--accent-rose)";
-    statusMsg.innerText = "Error occurred";
+    setUiText(statusMsg, "Error occurred");
     showToast(message || "An error occurred during processing.", "error");
     if (message) appendLog(`Error: ${message}`);
   }
@@ -401,7 +432,7 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
     btnRun.disabled = false;
     if (btnCancel) btnCancel.classList.add("hidden");
     barFill.style.background = "var(--accent-amber, #f59e0b)";
-    statusMsg.innerText = "Cancelled";
+    setUiText(statusMsg, "Cancelled");
     showToast(message || "Job was cancelled.", "info");
     appendLog(`Job cancelled: ${message || "Cancelled by user"}`);
   }
@@ -413,7 +444,17 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
   eventSource.addEventListener("step", (e) => {
     try {
       const payload = JSON.parse(e.data);
-      if (payload?.message) statusMsg.innerText = payload.message;
+      resetActivityTimeout();
+      if (payload?.step === "llm" && payload.model) {
+        const values = { model: payload.model, previous: payload.previous_model };
+        const message = payload.previous_model
+          ? "Terminology extraction failed with {previous}. Trying {model}…"
+          : "Extracting terminology with {model}…";
+        setUiText(statusMsg, message, values);
+        appendLog(message, values);
+      } else if (payload?.message) {
+        setUiText(statusMsg, payload.message);
+      }
       if (payload?.step) appendLog(`Step: ${payload.step}`);
       if (payload?.step === "download" || payload?.step === "convert") barFill.style.width = "25%";
       if (payload?.step === "asr") barFill.style.width = "50%";
@@ -426,6 +467,7 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
   eventSource.addEventListener("log", (e) => {
     try {
       const payload = JSON.parse(e.data);
+      resetActivityTimeout();
       if (payload?.message) appendLog(payload.message);
     } catch (err) {
       console.warn("Failed to parse SSE log data:", err);
@@ -457,7 +499,11 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
   eventSource.addEventListener("llm_done", (e) => {
     try {
       const payload = JSON.parse(e.data);
-      appendLog(`LLM extracted ${payload?.n_terms ?? 0} terms in ${payload?.latency_s ?? 0}s`);
+      if (payload?.status === "unavailable") {
+        appendLog("All available terminology models failed. The transcript is still available.");
+      } else if (payload?.status !== "skipped") {
+        appendLog("Extracted {count} terms in {seconds}s.", { count: payload?.n_terms ?? 0, seconds: payload?.latency_s ?? 0 });
+      }
       barFill.style.width = "95%";
     } catch (err) {
       console.warn("Failed to parse SSE llm_done data:", err);
@@ -565,7 +611,7 @@ function subscribeToJobStream(jobId, initialStatus = "Running task...") {
                 const pj = await probeRes.json();
                 if (pj.service === "eduterm" || pj.status === "ok") {
                   appendLog(`[Port Failover] Discovered active EduTerm server on port ${port}! Automatically reconnecting...`);
-                  showToast(`Server active on port ${port}. Migrating...`, "info");
+                  showToast("Server active on port {port}. Migrating...", "info", { port });
                   setTimeout(() => {
                     window.location.href = `http://${window.location.hostname}:${port}`;
                   }, 1000);
@@ -590,7 +636,7 @@ async function cancelActiveJob() {
   const statusMsg = document.getElementById("statusMessage");
   const logStream = document.getElementById("logStream");
   if (btnCancel) btnCancel.disabled = true;
-  if (statusMsg) statusMsg.innerText = "Cancelling job...";
+  if (statusMsg) setUiText(statusMsg, "Cancelling job...");
 
   function appendLog(msg) {
     if (!logStream) return;
@@ -625,7 +671,7 @@ async function checkActiveJob() {
     if (!res.ok) return;
     const data = await res.json();
     if (data.active && data.job && data.job.job_id) {
-      subscribeToJobStream(data.job.job_id, `Reconnected to active job (${data.job.status})...`);
+      subscribeToJobStream(data.job.job_id, "Reconnected to active job ({status})...", { status: data.job.status });
     }
   } catch (_) {}
 }
@@ -637,6 +683,18 @@ async function runPipeline() {
   const barFill = document.getElementById("progressBarFill");
   const statusMsg = document.getElementById("statusMessage");
   const logStream = document.getElementById("logStream");
+
+  const youtubeUrl = document.getElementById("ytUrlInput").value.trim();
+  if (activeTab === "youtube" && !youtubeUrl) {
+    showToast("Please enter a YouTube URL.", "error");
+    document.getElementById("ytUrlInput").focus();
+    return;
+  }
+  if (activeTab === "upload" && !selectedFile) {
+    showToast("Please choose an audio or video file.", "error");
+    document.getElementById("btnBrowseMedia").focus();
+    return;
+  }
 
   const asrModel = document.getElementById("selectAsrModel").value;
   const lang = document.getElementById("selectLang").value;
@@ -659,15 +717,16 @@ async function runPipeline() {
 
   let confirmLong = false;
   if (currentScope === "full" || (duration_s && duration_s > 600)) {
-    const ok = confirm(
+    const ok = confirm(uiText(
       "Processing audio longer than 10 minutes requires extended GPU processing time.\n\nClick OK to process full duration, or Cancel to safely cap at 10 minutes."
-    );
+    ));
     confirmLong = ok;
     if (!ok && duration_s && duration_s > 600) {
       duration_s = 600.0;
     }
   }
 
+  youtubeInspection?.abort();
   btnRun.disabled = true;
   if (btnCancel) {
     btnCancel.classList.remove("hidden");
@@ -676,7 +735,7 @@ async function runPipeline() {
   progressBox.classList.remove("hidden");
   barFill.style.width = "10%";
   barFill.style.background = "";
-  statusMsg.innerText = "Initializing task...";
+  setUiText(statusMsg, "Initializing task...");
   logStream.innerHTML = "";
 
   function appendLog(msg) {
@@ -689,15 +748,12 @@ async function runPipeline() {
   let jobId = null;
   try {
     if (activeTab === "youtube") {
-      const url = document.getElementById("ytUrlInput").value.trim();
-      if (!url) throw new Error("Please enter a YouTube URL.");
-
-      appendLog(`Submitting YouTube URL: ${url}`);
+      appendLog(`Submitting YouTube URL: ${youtubeUrl}`);
       const res = await fetch("/api/process-youtube", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          url,
+          url: youtubeUrl,
           start_s,
           duration_s,
           asr_model: asrModel,
@@ -721,7 +777,7 @@ async function runPipeline() {
       jobId = data.job_id;
     } else {
       appendLog(`Uploading local file: ${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB)...`);
-      statusMsg.innerText = `Uploading ${selectedFile.name}...`;
+      setUiText(statusMsg, "Uploading {file}...", { file: selectedFile.name });
 
       const formData = new FormData();
       formData.append("file", selectedFile);
@@ -740,7 +796,7 @@ async function runPipeline() {
           if (e.lengthComputable) {
             const pct = Math.round((e.loaded / e.total) * 100);
             barFill.style.width = `${Math.min(95, Math.max(10, pct))}%`;
-            statusMsg.innerText = `Uploading ${selectedFile.name}: ${pct}%`;
+            setUiText(statusMsg, "Uploading {file}: {percent}%", { file: selectedFile.name, percent: pct });
           }
         };
 
@@ -811,6 +867,9 @@ function renderResults(result) {
     if (asrLatEl) asrLatEl.innerText = asrLat;
     const llmLatEl = document.getElementById("diagLlmLat");
     if (llmLatEl) llmLatEl.innerText = llmLat;
+    const llmModelEl = document.getElementById("diagLlmModel");
+    const llmUnavailable = result?.llm?.status === "unavailable";
+    setUiFallback(llmModelEl, result?.llm?.model, llmUnavailable ? "No model succeeded" : "—");
     const countEl = document.getElementById("diagTermsCount");
     if (countEl) countEl.innerText = nTerms;
     const termCountEl = document.getElementById("termCounter");
@@ -862,22 +921,19 @@ function renderResults(result) {
       if (adaptive && (adaptive.weight_applied || adaptive.has_history)) {
         banner.classList.remove("hidden");
         const headline = document.getElementById("adaptiveBannerHeadline");
-        if (headline) {
-          headline.innerText = adaptive.weight_applied
-            ? `Student Background Applied (${adaptive.exams_taken} Prior Exam${adaptive.exams_taken === 1 ? "" : "s"})`
-            : "Adaptive Tutor Ready";
-        }
+        const profileLabel = adaptive.exams_taken === 1
+          ? "Student Background Applied (1 Prior Exam)"
+          : "Student Background Applied ({count} Prior Exams)";
+        setUiText(headline, adaptive.weight_applied ? profileLabel : "Adaptive Tutor Ready", { count: adaptive.exams_taken });
         const desc = document.getElementById("adaptiveBannerDesc");
-        if (desc) {
-          desc.innerText = adaptive.summary || "Student background is actively weighting domain terminology extraction.";
-        }
+        setUiFallback(desc, adaptive.summary, "Student background is actively weighting domain terminology extraction.");
       } else {
         banner.classList.add("hidden");
       }
     }
 
-    renderTermsGrid(terms, result?.lang, segments);
-    renderTranscript(segments, fullText, terms);
+    renderTermsGrid(terms, result?.lang, segments, llmUnavailable);
+    renderTranscript(segments, fullText, terms, result?.lang);
     updateDrawerConceptGraph(result);
 
     const transCountEl = document.getElementById("transcriptCounter");
@@ -888,7 +944,7 @@ function renderResults(result) {
     startSegmentWatch();
   } catch (err) {
     console.error("Error rendering results view:", err);
-    showToast("Error rendering results: " + err.message, "error");
+    showToast("Error rendering results: {error}", "error", { error: err.message });
   } finally {
     const btnRun = document.getElementById("btnRunPipeline");
     if (btnRun) btnRun.disabled = false;
@@ -933,10 +989,7 @@ function loadYouTubeVideo(videoId) {
       events: {
         onStateChange: (event) => {
           if (event && event.data === 1) { // YT.PlayerState.PLAYING
-            const chkWatch = document.getElementById("chkWatchPause");
-            if (chkWatch && chkWatch.checked && !eyeTrackerActive && typeof window.startEyeTracker === "function") {
-              window.startEyeTracker();
-            }
+            handleLessonPlayback();
           }
         },
       },
@@ -1003,12 +1056,15 @@ function findTermTimestamp(termText, segments) {
 }
 
 // Render Terminology Cards with Linked Timestamps
-function renderTermsGrid(terms, lang, segments) {
+function renderTermsGrid(terms, lang, segments, unavailable = false) {
   const grid = document.getElementById("termsGrid");
   grid.innerHTML = "";
 
   if (!terms || terms.length === 0) {
-    grid.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem; grid-column: 1/-1;">No domain terms identified in this segment.</p>`;
+    const message = unavailable
+      ? "All available terminology models failed. The transcript is still available."
+      : "No domain terms identified in this segment.";
+    grid.innerHTML = `<p style="color: var(--text-secondary); font-size: 0.9rem; grid-column: 1/-1;">${uiHtml(message)}</p>`;
     return;
   }
 
@@ -1055,43 +1111,45 @@ function renderTermsGrid(terms, lang, segments) {
     const focus = item.focus || "new";
     const masteryVal = item.mastery != null ? Math.round(Number(item.mastery) * 100) : null;
     if (focus === "review") {
-      focusBadgeHtml = `<span class="term-focus-badge focus-review" title="Review-Priority from student exams (${masteryVal ?? 0}% mastery) — Higher LLM Weight"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Review (${masteryVal ?? 0}%)</span>`;
+      focusBadgeHtml = `<span class="term-focus-badge focus-review" title="Review-Priority from student exams (${masteryVal ?? 0}% mastery) — Higher LLM Weight"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> ${uiHtml("Review ({mastery}%)", { mastery: masteryVal ?? 0 })}</span>`;
     } else if (focus === "learning") {
-      focusBadgeHtml = `<span class="term-focus-badge focus-learning" title="Still Learning (${masteryVal ?? 50}% mastery)"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Learning</span>`;
+      focusBadgeHtml = `<span class="term-focus-badge focus-learning" title="Still Learning (${masteryVal ?? 50}% mastery)"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ${uiHtml("Learning")}</span>`;
     } else if (focus === "known") {
-      focusBadgeHtml = `<span class="term-focus-badge focus-known" title="Mastered in student exams (${masteryVal ?? 100}% mastery) — Lower LLM Weight"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> Mastered</span>`;
+      focusBadgeHtml = `<span class="term-focus-badge focus-known" title="Mastered in student exams (${masteryVal ?? 100}% mastery) — Lower LLM Weight"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> ${uiHtml("Mastered")}</span>`;
     }
 
     card.innerHTML = `
       <div>
         <div class="term-header">
           <div class="term-title-row">
-            <h4 class="term-name">${escapeHtml(item.term)}</h4>
+            <h4 class="term-name" lang="${escapeHtml(lang || "")}">${escapeHtml(item.term)}</h4>
             ${timestampButtonHtml}
             ${focusBadgeHtml}
           </div>
           <span class="term-badge">${escapeHtml((lang || "tr").toUpperCase())}</span>
         </div>
-        <p class="term-explanation">${escapeHtml(item.explanation || "")}</p>
+        <p class="term-explanation" lang="${escapeHtml(lang || "")}">${escapeHtml(item.explanation || "")}</p>
       </div>
       <div class="term-actions">
         <button type="button" class="term-action-btn btn-jump" title="Jump to this term in video">
           <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="margin-right:2px"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-          Jump
+          ${uiHtml("Jump")}
         </button>
-        <button type="button" class="term-action-btn btn-find" title="Find in interactive transcript">Find</button>
-        <button type="button" class="term-action-btn btn-speak" title="Pronounce term">Speak</button>
-        <button type="button" class="term-action-btn btn-copy" title="Copy term & definition">Copy</button>
+        <button type="button" class="term-action-btn btn-find" title="Find in interactive transcript">${uiHtml("Find")}</button>
+        <button type="button" class="term-action-btn btn-speak" title="Pronounce term">${uiHtml("Speak")}</button>
+        <button type="button" class="term-action-btn btn-copy" title="Copy term & definition">${uiHtml("Copy")}</button>
       </div>
     `;
 
+    card.querySelectorAll(".term-action-btn").forEach((button) => setUiBinding(button, "title", button.title));
     // Click on timestamp badge -> jumps video and highlights transcript
     const timeBtn = card.querySelector(".term-time-badge:not(.no-time)");
     if (timeBtn) {
+      setUiBinding(timeBtn, "title", "Jump video & transcript to {time}", { time: timeStr || "—:—" });
       timeBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         seekPlayerTo(startSec);
-        showToast(`Jumped to ${timeStr} for "${item.term}"`, "info");
+        showToast("Jumped to {time} for \"{term}\"", "info", { time: timeStr, term: item.term });
         highlightSegmentAtTime(startSec);
       });
     }
@@ -1100,7 +1158,7 @@ function renderTermsGrid(terms, lang, segments) {
     card.querySelector(".btn-jump").addEventListener("click", () => {
       if (startSec !== null) {
         seekPlayerTo(startSec);
-        showToast(`Jumped to ${timeStr || formatTime(startSec)} for "${item.term}"`, "info");
+        showToast("Jumped to {time} for \"{term}\"", "info", { time: timeStr || formatTime(startSec), term: item.term });
         highlightSegmentAtTime(startSec);
       } else {
         findTermInTranscript(item.term);
@@ -1125,7 +1183,7 @@ function renderTermsGrid(terms, lang, segments) {
         ? `[${timeStr}] ${item.term}: ${item.explanation}`
         : `${item.term}: ${item.explanation}`;
       navigator.clipboard.writeText(copyText);
-      showToast(`Copied "${item.term}" to clipboard!`, "success");
+      showToast("Copied \"{term}\" to clipboard!", "success", { term: item.term });
     });
 
     grid.appendChild(card);
@@ -1205,7 +1263,7 @@ function findTermInTranscript(term, preferredStart) {
       return;
     }
   }
-  showToast(`“${term}” was not found in the transcript`, "info");
+  showToast("“{term}” was not found in the transcript", "info", { term });
 }
 
 function startSegmentWatch() {
@@ -1264,19 +1322,14 @@ function startSegmentWatch() {
     if (typeof checkAttentionPopQuizTrigger === "function") {
       checkAttentionPopQuizTrigger(t);
     }
-
-    // 4. Auto-activate watch tracking if enabled and media is playing
-    const chkWatch = document.getElementById("chkWatchPause");
-    if (chkWatch && chkWatch.checked && !eyeTrackerActive && typeof window.startEyeTracker === "function" && isAnyMediaPlaying()) {
-      window.startEyeTracker();
-    }
   }, 400);
 }
 
 // Render Interactive Transcript
-function renderTranscript(segments, fullText, terms) {
+function renderTranscript(segments, fullText, terms, lang = "") {
   const scroll = document.getElementById("transcriptScroll");
   scroll.innerHTML = "";
+  scroll.lang = lang || "";
 
   const count = (segments && segments.length) || 0;
   const transCounter = document.getElementById("transcriptCounter");
@@ -1304,7 +1357,7 @@ function renderTranscript(segments, fullText, terms) {
       if (seg.start !== null && seg.start !== undefined) {
         segEl.addEventListener("click", () => {
           seekPlayerTo(seg.start);
-          showToast(`Jumped to ${timeTag}`, "info");
+          showToast("Jumped to {time}", "info", { time: timeTag });
         });
       }
       scroll.appendChild(segEl);
@@ -1334,7 +1387,7 @@ function setupTermsFilter() {
         card.style.display = "none";
       }
     });
-    countEl.innerText = query ? `Showing ${visible} of ${cards.length} terms` : "Showing all terms";
+    setUiText(countEl, query ? "Showing {visible} of {total} terms" : "Showing all terms", { visible, total: cards.length });
   });
 }
 
@@ -1378,53 +1431,52 @@ function setupExports() {
 // 3-Zone Studio Workspace & Collapsible Sidebars Controller
 // ==========================================================================
 
-let leftSidebarOpen = true;
+const overlaySidebars = window.matchMedia("(max-width: 1200px)");
+let leftSidebarOpen = false;
 let rightSidebarOpen = false;
 
-function setLeftSidebarOpen(open) {
-  leftSidebarOpen = !!open;
-  const workspace = document.getElementById("studioWorkspace");
-  const btnToggle = document.getElementById("btnToggleLeftSidebar");
-  if (workspace) {
-    workspace.classList.toggle("left-open", leftSidebarOpen);
+function updateSidebar(side, open) {
+  const isLeft = side === "left";
+  const drawer = document.getElementById(isLeft ? "leftSidebar" : "rightSidebar");
+  const toggle = document.getElementById(isLeft ? "btnToggleLeftSidebar" : "btnToggleRightSidebar");
+  if (!open && drawer.contains(document.activeElement)) toggle.focus();
+  document.getElementById("studioWorkspace").classList.toggle(`${side}-open`, open);
+  toggle.classList.toggle("active", open);
+  toggle.setAttribute("aria-expanded", String(open));
+  drawer.inert = !open;
+  updateSidebarBackdrop();
+  if (!overlaySidebars.matches) {
+    try {
+      localStorage.setItem(`eduterm_${side}_open`, open ? "1" : "0");
+    } catch (_) {}
   }
-  if (btnToggle) {
-    btnToggle.classList.toggle("active", leftSidebarOpen);
-  }
+}
+
+function updateSidebarBackdrop() {
   const backdrop = document.getElementById("sidebarBackdrop");
-  if (backdrop && window.innerWidth <= 1200) {
-    backdrop.classList.toggle("hidden", !leftSidebarOpen && !rightSidebarOpen);
-  }
-  try {
-    localStorage.setItem("eduterm_left_open", leftSidebarOpen ? "1" : "0");
-  } catch (_) {}
+  backdrop.classList.toggle("hidden", !overlaySidebars.matches || !(leftSidebarOpen || rightSidebarOpen));
+}
+
+function setLeftSidebarOpen(open) {
+  if (open && overlaySidebars.matches && rightSidebarOpen) setRightSidebarOpen(false);
+  leftSidebarOpen = open;
+  updateSidebar("left", open);
 }
 
 function setRightSidebarOpen(open) {
-  rightSidebarOpen = !!open;
-  const workspace = document.getElementById("studioWorkspace");
-  const btnToggle = document.getElementById("btnToggleRightSidebar");
-  if (workspace) {
-    workspace.classList.toggle("right-open", rightSidebarOpen);
-  }
-  if (btnToggle) {
-    btnToggle.classList.toggle("active", rightSidebarOpen);
-  }
-  const backdrop = document.getElementById("sidebarBackdrop");
-  if (backdrop && window.innerWidth <= 1200) {
-    backdrop.classList.toggle("hidden", !leftSidebarOpen && !rightSidebarOpen);
-  }
-  try {
-    localStorage.setItem("eduterm_right_open", rightSidebarOpen ? "1" : "0");
-  } catch (_) {}
+  if (open && overlaySidebars.matches && leftSidebarOpen) setLeftSidebarOpen(false);
+  rightSidebarOpen = open;
+  updateSidebar("right", open);
 }
 
 function toggleLeftSidebar() {
   setLeftSidebarOpen(!leftSidebarOpen);
+  if (leftSidebarOpen) document.getElementById(activeTab === "youtube" ? "ytUrlInput" : "btnBrowseMedia").focus();
 }
 
 function toggleRightSidebar() {
   setRightSidebarOpen(!rightSidebarOpen);
+  if (rightSidebarOpen) document.getElementById("transcriptSearchInput").focus();
 }
 
 // Transcript search filter
@@ -1456,22 +1508,24 @@ function setupTranscriptSearch() {
 
 // Setup 3-Zone Sidebars & keyboard shortcuts
 function setupStudioSidebars() {
-  // Restore persisted state from localStorage if available
-  try {
-    const savedLeft = localStorage.getItem("eduterm_left_open");
-    const savedRight = localStorage.getItem("eduterm_right_open");
-    if (savedLeft !== null) leftSidebarOpen = savedLeft === "1";
-    if (savedRight !== null) rightSidebarOpen = savedRight === "1";
-  } catch (_) {}
-
-  // On initial mobile/narrow screens, default sidebars to closed
-  if (window.innerWidth <= 1200) {
-    leftSidebarOpen = false;
-    rightSidebarOpen = false;
+  // Overlay drawers start closed without changing saved desktop preferences.
+  if (!overlaySidebars.matches) {
+    try {
+      leftSidebarOpen = localStorage.getItem("eduterm_left_open") === "1";
+      rightSidebarOpen = localStorage.getItem("eduterm_right_open") === "1";
+    } catch (_) {}
   }
 
   setLeftSidebarOpen(leftSidebarOpen);
   setRightSidebarOpen(rightSidebarOpen);
+  overlaySidebars.addEventListener("change", () => {
+    if (overlaySidebars.matches && leftSidebarOpen && rightSidebarOpen) {
+      const keepTranscript = document.getElementById("rightSidebar").contains(document.activeElement);
+      if (keepTranscript) setLeftSidebarOpen(false);
+      else setRightSidebarOpen(false);
+    }
+    updateSidebarBackdrop();
+  });
 
   // Toggle buttons
   const btnToggleLeft = document.getElementById("btnToggleLeftSidebar");
@@ -1483,8 +1537,16 @@ function setupStudioSidebars() {
   const btnEdgeLeft = document.getElementById("btnEdgeOpenLeft");
   if (btnEdgeLeft) btnEdgeLeft.addEventListener("click", () => setLeftSidebarOpen(true));
 
-  const btnOpenFromEmpty = document.getElementById("btnOpenMediaFromEmpty");
-  if (btnOpenFromEmpty) btnOpenFromEmpty.addEventListener("click", () => setLeftSidebarOpen(true));
+  document.getElementById("btnOpenMediaFromEmpty").addEventListener("click", () => {
+    setLeftSidebarOpen(true);
+    document.getElementById("tabYoutube").click();
+    document.getElementById("ytUrlInput").focus();
+  });
+  document.getElementById("btnOpenUploadFromEmpty").addEventListener("click", () => {
+    setLeftSidebarOpen(true);
+    document.getElementById("tabUpload").click();
+    document.getElementById("btnBrowseMedia").focus();
+  });
 
   const btnToggleRight = document.getElementById("btnToggleRightSidebar");
   if (btnToggleRight) btnToggleRight.addEventListener("click", toggleRightSidebar);
@@ -1525,6 +1587,12 @@ function setupStudioSidebars() {
 
   // Keyboard shortcuts: M for Left Media panel, T for Right Transcript panel
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (e.target.closest?.("#leftSidebar")) setLeftSidebarOpen(false);
+      if (e.target.closest?.("#rightSidebar")) setRightSidebarOpen(false);
+      return;
+    }
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) {
       return;
@@ -1548,17 +1616,32 @@ function setupSubtabs() {
   setupStudioSidebars();
 }
 
-// Quick Sample Chips
-function setupDemoChips() {
-  document.querySelectorAll(".demo-chip").forEach((chip) => {
-    chip.addEventListener("click", async () => {
-      const url = chip.dataset.url;
-      document.getElementById("ytUrlInput").value = url;
-      document.getElementById("tabYoutube").click();
-      inspectYouTubeUrl();
-      showToast("Transkript ve terimler yükleniyor...", "info");
-      await fetchTranscriptPreview(url, true);
+function setupLessonLibrary() {
+  const grid = document.getElementById("studioLessonGrid");
+  const filters = document.getElementById("studioLessonFilters");
+  const lessons = grid.querySelectorAll(".demo-chip");
+
+  grid.addEventListener("click", (event) => {
+    const lesson = event.target.closest(".demo-chip");
+    if (!lesson) return;
+    document.getElementById("ytUrlInput").value = lesson.dataset.url;
+    document.getElementById("tabYoutube").click();
+    showToast("Transkript ve terimler yükleniyor…", "info");
+    inspectYouTubeUrl({ isSample: true });
+  });
+
+  filters.addEventListener("click", (event) => {
+    const filter = event.target.closest("button[data-language]");
+    if (!filter || filter.getAttribute("aria-pressed") === "true") return;
+    filters.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+    filter.setAttribute("aria-pressed", "true");
+
+    let visibleCount = 0;
+    lessons.forEach((lesson) => {
+      lesson.classList.toggle("hidden", filter.dataset.language !== "all" && lesson.dataset.language !== filter.dataset.language);
+      if (!lesson.classList.contains("hidden")) visibleCount += 1;
     });
+    setUiText(document.getElementById("studioLessonCount"), "{count} ders gösteriliyor.", { count: visibleCount });
   });
 }
 
@@ -1570,6 +1653,12 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+// Labels inside generated markup retain their source so they can switch languages in place.
+function uiHtml(source, values = {}) {
+  const params = Object.keys(values).length ? ` data-ui-values="${escapeHtml(JSON.stringify(values))}"` : "";
+  return `<span data-ui-copy="${escapeHtml(source)}"${params}>${escapeHtml(uiText(source, values))}</span>`;
 }
 
 // ==========================================================================
@@ -1598,9 +1687,10 @@ function renderProfileBadge(profile) {
   if (count > 0) {
     const avg = Math.round((stats.avg_score || 0) * 100);
     const weak = stats.weak_count || 0;
-    badgeEl.innerText = `Student Profile (${count} Exam${count === 1 ? "" : "s"} • ${avg}%${weak > 0 ? ` • ${weak} Review` : ""})`;
+    const label = weak ? "Öğrenci profili ({count} sınav • %{avg} • {weak} tekrar)" : "Öğrenci profili ({count} sınav • %{avg})";
+    setUiText(badgeEl, label, { count, avg, weak });
   } else {
-    badgeEl.innerText = "Student Profile (0 Exams)";
+    setUiText(badgeEl, "Öğrenci profili");
   }
 }
 
@@ -1619,10 +1709,10 @@ function renderProfileModal(profile) {
   const weakList = document.getElementById("profileWeakList");
   const weakBadge = document.getElementById("profileWeakBadge");
   const weakTerms = analysis?.weak_terms || [];
-  if (weakBadge) weakBadge.innerText = `${weakTerms.length} term${weakTerms.length === 1 ? "" : "s"}`;
+  setUiText(weakBadge, weakTerms.length === 1 ? "1 term" : "{count} terms", { count: weakTerms.length });
   if (weakList) {
     if (weakTerms.length === 0) {
-      weakList.innerHTML = `<span class="empty-note">No review-priority terms on record. Take a practice exam to build your background.</span>`;
+      weakList.innerHTML = `<span class="empty-note">${uiHtml("No review-priority terms on record. Take a practice exam to build your background.")}</span>`;
     } else {
       weakList.innerHTML = weakTerms.map((t) => {
         const mastery = t.mastery != null ? Math.round(Number(t.mastery) * 100) : 0;
@@ -1635,10 +1725,10 @@ function renderProfileModal(profile) {
   const strongList = document.getElementById("profileStrongList");
   const strongBadge = document.getElementById("profileStrongBadge");
   const strongTerms = analysis?.strong_terms || [];
-  if (strongBadge) strongBadge.innerText = `${strongTerms.length} term${strongTerms.length === 1 ? "" : "s"}`;
+  setUiText(strongBadge, strongTerms.length === 1 ? "1 term" : "{count} terms", { count: strongTerms.length });
   if (strongList) {
     if (strongTerms.length === 0) {
-      strongList.innerHTML = `<span class="empty-note">No mastered terms on record yet.</span>`;
+      strongList.innerHTML = `<span class="empty-note">${uiHtml("No mastered terms on record yet.")}</span>`;
     } else {
       strongList.innerHTML = strongTerms.map((t) => {
         const mastery = t.mastery != null ? Math.round(Number(t.mastery) * 100) : 100;
@@ -1652,7 +1742,7 @@ function renderProfileModal(profile) {
   const recentExams = profile?.recent_exams || [];
   if (examsList) {
     if (recentExams.length === 0) {
-      examsList.innerHTML = `<span class="empty-note">No practice exams taken yet.</span>`;
+      examsList.innerHTML = `<span class="empty-note">${uiHtml("No practice exams taken yet.")}</span>`;
     } else {
       examsList.innerHTML = recentExams.map((ex) => {
         const score = Math.round((ex.score || 0) * 100);
@@ -1695,7 +1785,7 @@ function setupLearnerProfileModal() {
 
   if (btnReset) {
     btnReset.addEventListener("click", async () => {
-      if (!confirm("Are you sure you want to reset your learner background and practice exam history? This will clear all mastery weights.")) {
+      if (!confirm(uiText("Are you sure you want to reset your learner background and practice exam history? This will clear all mastery weights."))) {
         return;
       }
       try {
@@ -1713,7 +1803,7 @@ function setupLearnerProfileModal() {
           }
         }
       } catch (err) {
-        showToast("Failed to reset profile: " + err.message, "error");
+        showToast("Failed to reset profile: {error}", "error", { error: err.message });
       }
     });
   }
@@ -1884,20 +1974,20 @@ async function openPracticeExam(jobId, useLlm = true) {
   const msgEl = document.getElementById("examLoadingMsg");
   const subEl = document.querySelector(".exam-loading-sub");
   if (msgEl) {
-    msgEl.innerText = useLlm
+    setUiText(msgEl, useLlm
       ? "Drafting AI practice exam with LLM..."
-      : "Building instant flashcards & quiz from lecture terms...";
+      : "Building instant flashcards & quiz from lecture terms...");
   }
   if (subEl) {
-    subEl.innerText = useLlm
+    setUiText(subEl, useLlm
       ? "Generating adaptive questions based on lecture terminology (~5–8s)."
-      : "Creating interactive flashcards and multiple-choice questions (< 0.1s).";
+      : "Creating interactive flashcards and multiple-choice questions (< 0.1s).");
   }
 
   const titleEl = document.getElementById("examModalTitle");
   if (titleEl) {
     const meta = currentResult?.video_meta || {};
-    titleEl.innerText = meta.title ? `Practice Exam — ${meta.title}` : "Practice Exam";
+    setUiText(titleEl, meta.title ? "Practice Exam — {title}" : "Practice Exam", { title: meta.title });
   }
 
   if (examAbortController) {
@@ -1910,7 +2000,7 @@ async function openPracticeExam(jobId, useLlm = true) {
   const fallbackTimer = setTimeout(() => {
     if (useLlm && !currentSignal.aborted) {
       console.warn("LLM exam generation taking longer than 12s; seamlessly falling back to instant mode.");
-      if (subEl) subEl.innerText = "LLM generation slow; falling back to instant cards...";
+      if (subEl) setUiText(subEl, "LLM generation slow; falling back to instant cards...");
       if (examAbortController) examAbortController.abort();
       openPracticeExam(jobId, false);
     }
@@ -1941,7 +2031,7 @@ async function openPracticeExam(jobId, useLlm = true) {
       return;
     }
     console.error("Exam generation error:", err);
-    showToast("Error generating practice exam: " + err.message, "error");
+    showToast("Error generating practice exam: {error}", "error", { error: err.message });
     document.getElementById("examModal")?.classList.add("hidden");
   } finally {
     if (examAbortController && examAbortController.signal === currentSignal) {
@@ -1974,10 +2064,10 @@ function renderActiveQuestion() {
   const idx = activeExam.currentIdx;
 
   const badgeEl = document.getElementById("examQuestionBadge");
-  if (badgeEl) badgeEl.innerText = `Question ${idx + 1} of ${total}`;
+  if (badgeEl) setUiText(badgeEl, "Question {number} of {total}", { number: idx + 1, total });
   const typeBadge = document.getElementById("examTypeBadge");
   if (typeBadge) {
-    typeBadge.innerText = q.type === "mcq" ? "Multiple Choice Quiz" : "Flashcard";
+    setUiText(typeBadge, q.type === "mcq" ? "Multiple Choice Quiz" : "Flashcard");
   }
   const fillEl = document.getElementById("examProgressFill");
   if (fillEl) {
@@ -1996,7 +2086,7 @@ function renderActiveQuestion() {
     if (mcqView) mcqView.classList.remove("hidden");
 
     const promptEl = document.getElementById("mcqPrompt");
-    if (promptEl) promptEl.innerText = q.prompt || `What does "${q.term}" mean?`;
+    setUiFallback(promptEl, q.prompt, "What does \"{term}\" mean?", { term: q.term });
 
     const optionsList = document.getElementById("mcqOptionsList");
     if (optionsList) {
@@ -2024,7 +2114,7 @@ function renderActiveQuestion() {
     const fcFrontTerm = document.getElementById("fcFrontTerm");
     if (fcFrontTerm) fcFrontTerm.innerText = q.term || q.front;
     const fcFrontPrompt = document.getElementById("fcFrontPrompt");
-    if (fcFrontPrompt) fcFrontPrompt.innerText = q.prompt || "Recall the definition or CEFR B1 explanation.";
+    setUiFallback(fcFrontPrompt, q.prompt, "Recall the definition or CEFR B1 explanation.");
 
     const fcBackTerm = document.getElementById("fcBackTerm");
     if (fcBackTerm) fcBackTerm.innerText = q.term;
@@ -2054,7 +2144,7 @@ function renderActiveQuestion() {
   const statusInd = document.getElementById("examStatusIndicator");
   if (statusInd) {
     const isAnswered = activeExam.answers[q.id] != null;
-    statusInd.innerText = isAnswered ? "Answer saved" : "Unanswered";
+    setUiText(statusInd, isAnswered ? "Answer saved" : "Unanswered");
     statusInd.style.color = isAnswered ? "var(--accent-emerald)" : "var(--text-muted)";
   }
 }
@@ -2073,7 +2163,7 @@ function recordAnswer(selfGrade) {
 
   const statusInd = document.getElementById("examStatusIndicator");
   if (statusInd) {
-    statusInd.innerText = "Answer saved";
+    setUiText(statusInd, "Answer saved");
     statusInd.style.color = "var(--accent-emerald)";
   }
 
@@ -2106,7 +2196,7 @@ function selectMcqOption(optIndex) {
 
   const statusInd = document.getElementById("examStatusIndicator");
   if (statusInd) {
-    statusInd.innerText = "Answer saved";
+    setUiText(statusInd, "Answer saved");
     statusInd.style.color = "var(--accent-emerald)";
   }
 
@@ -2126,7 +2216,7 @@ async function submitPracticeExam() {
   const btnSubmit = document.getElementById("btnSubmitExam");
   if (btnSubmit) {
     btnSubmit.disabled = true;
-    btnSubmit.innerText = "Scoring Exam...";
+    setUiText(btnSubmit, "Scoring Exam...");
   }
 
   const payload = {
@@ -2167,18 +2257,16 @@ async function submitPracticeExam() {
       if (banner) {
         banner.classList.remove("hidden");
         const headline = document.getElementById("adaptiveBannerHeadline");
-        if (headline) headline.innerText = "Updated Student Background Saved";
+        if (headline) setUiText(headline, "Updated Student Background Saved");
         const desc = document.getElementById("adaptiveBannerDesc");
-        if (desc) {
-          desc.innerText = result.analysis_summary || "Next lecture analyses will prioritize your review terms.";
-        }
+        setUiFallback(desc, result.analysis_summary, "Next lecture analyses will prioritize your review terms.");
       }
     }
   } catch (err) {
-    showToast("Error submitting exam: " + err.message, "error");
+    showToast("Error submitting exam: {error}", "error", { error: err.message });
     if (btnSubmit) {
       btnSubmit.disabled = false;
-      btnSubmit.innerText = "Finish & Submit Exam";
+      setUiText(btnSubmit, "Finish & Submit Exam");
     }
   }
 }
@@ -2193,7 +2281,7 @@ function renderExamResults(result) {
 
   const subEl = document.getElementById("examResultsSubtitle");
   if (subEl) {
-    subEl.innerText = `You scored ${result.correct || 0} out of ${result.total || 0}. Results saved to student background.`;
+    setUiText(subEl, "You scored {correct} out of {total}. Results saved to student background.", { correct: result.correct || 0, total: result.total || 0 });
   }
 
   const summaryEl = document.getElementById("examAdaptiveSummaryText");
@@ -2206,7 +2294,7 @@ function renderExamResults(result) {
   if (weakList) {
     const terms = result.weak_terms || [];
     if (terms.length === 0) {
-      weakList.innerHTML = `<span class="empty-chip">None! All terms marked correct.</span>`;
+      weakList.innerHTML = `<span class="empty-chip">${uiHtml("None! All terms marked correct.")}</span>`;
     } else {
       weakList.innerHTML = terms.map((t) => `<span class="chip-item weak"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> ${escapeHtml(t)}</span>`).join("");
     }
@@ -2216,7 +2304,7 @@ function renderExamResults(result) {
   if (strongList) {
     const terms = result.strong_terms || [];
     if (terms.length === 0) {
-      strongList.innerHTML = `<span class="empty-chip">None</span>`;
+      strongList.innerHTML = `<span class="empty-chip">${uiHtml("None")}</span>`;
     } else {
       strongList.innerHTML = terms.map((t) => `<span class="chip-item strong"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> ${escapeHtml(t)}</span>`).join("");
     }
@@ -2227,11 +2315,9 @@ function renderExamResults(result) {
 // Open-Source Lightweight Eye Tracker & Attention Monitor (MediaPipe)
 // ==========================================================================
 
+const compactEyeTracker = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)");
 let eyeTrackerActive = false;
-let webcamStream = null;
-let faceMeshDetector = null;
-let cameraLoopInterval = null;
-let pipVisible = false;
+let lastEyeTrackerStatus = "";
 let consecutiveDistractedMs = 0;
 let consecutiveFocusedMs = 0;
 let lastFrameTime = Date.now();
@@ -2242,8 +2328,22 @@ let distractionPausedMedia = false;
 let tabSwitchPausedMedia = false;
 let tabSwitchCount = 0;
 let snoozeAttentionUntil = 0;
-let isSimulationMode = false;
-let simDistractedState = false;
+
+function clearAttentionPause() {
+  if (!distractionPausedMedia && !tabSwitchPausedMedia) return false;
+  distractionPausedMedia = false;
+  tabSwitchPausedMedia = false;
+  consecutiveDistractedMs = 0;
+  document.getElementById("attentionPauseOverlay")?.classList.add("hidden");
+  return true;
+}
+
+function handleLessonPlayback() {
+  if (clearAttentionPause()) snoozeAttentionUntil = Date.now() + 6000;
+  if (document.getElementById("chkWatchPause")?.checked && !eyeTrackerActive) {
+    window.startEyeTracker?.();
+  }
+}
 
 // Media playback unified helpers
 function isAnyMediaPlaying() {
@@ -2342,19 +2442,23 @@ function showAttentionPauseOverlay(type, customReason) {
 
   if (type === "tab") {
     if (alertEmoji) alertEmoji.innerHTML = '<svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
-    if (alertTitle) alertTitle.innerText = "Başka Sekmeye Geçildi — Video Duraklatıldı";
-    if (reasonEl) reasonEl.innerText = customReason || "Başka bir sekmeye geçtiğiniz algılandı. Ders konusundan kopmamanız ve terimleri kaçırmamanız için video otomatik duraklatıldı.";
-    if (liveMsg) liveMsg.innerText = "Ders sekmesine döndüğünüzde video kaldığı yerden devam edecektir...";
+    if (alertTitle) setUiText(alertTitle, "Başka Sekmeye Geçildi — Video Duraklatıldı");
+    setUiFallback(reasonEl, customReason, "Başka bir sekmeye geçtiğiniz algılandı. Ders konusundan kopmamanız ve terimleri kaçırmamanız için video otomatik duraklatıldı.");
+    if (liveMsg) setUiText(liveMsg, "Ders sekmesine döndüğünüzde video kaldığı yerden devam edecektir...");
   } else if (type === "blur") {
     if (alertEmoji) alertEmoji.innerHTML = '<svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
-    if (alertTitle) alertTitle.innerText = "Pencere Odağı Kayboldu — Video Duraklatıldı";
-    if (reasonEl) reasonEl.innerText = customReason || "Ders penceresinin dışına çıktığınız algılandı. Dikkatinizi korumak ve konuyu kaçırmamanız için video otomatik duraklatıldı.";
-    if (liveMsg) liveMsg.innerText = "Pencereye tekrar odaklandığınızda video devam edecektir...";
+    if (alertTitle) setUiText(alertTitle, "Pencere Odağı Kayboldu — Video Duraklatıldı");
+    setUiFallback(reasonEl, customReason, "Ders penceresinin dışına çıktığınız algılandı. Dikkatinizi korumak ve konuyu kaçırmamanız için video otomatik duraklatıldı.");
+    if (liveMsg) setUiText(liveMsg, "Pencereye tekrar odaklandığınızda video devam edecektir...");
   } else {
     if (alertEmoji) alertEmoji.innerHTML = '<svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
-    if (alertTitle) alertTitle.innerText = "Dikkat Dağınıklığı Algılandı!";
-    if (reasonEl) reasonEl.innerText = customReason || "Gözleriniz veya başınız ekrandan uzaklaştığı için video otomatik olarak duraklatıldı.";
-    if (liveMsg) liveMsg.innerText = "Ekrana tekrar odaklandığınızda video devam edecektir...";
+    if (alertTitle) setUiText(alertTitle, "Dikkat Dağınıklığı Algılandı!");
+    if (customReason) {
+      setUiText(reasonEl, "{reason}. Ders videosu odaklanmanız için otomatik duraklatıldı.", { reason: customReason });
+    } else {
+      setUiText(reasonEl, "Gözleriniz veya başınız ekrandan uzaklaştığı için video otomatik olarak duraklatıldı.");
+    }
+    if (liveMsg) setUiText(liveMsg, "Ekrana tekrar odaklandığınızda video devam edecektir...");
   }
 
   if (overlay) overlay.classList.remove("hidden");
@@ -2485,7 +2589,7 @@ async function triggerAttentionPopQuiz(targetSeconds) {
   const titleEl = document.getElementById("popquizCitationTitle");
   const descEl = document.getElementById("popquizCitationDesc");
   if (badgeEl) badgeEl.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ' + escapeHtml(mInfo.badge);
-  if (titleEl) titleEl.innerText = `Araştırma Dayanağı: ${mInfo.source}`;
+  if (titleEl) setUiText(titleEl, "Araştırma Dayanağı: {source}", { source: mInfo.source });
   if (descEl) descEl.innerText = mInfo.citation;
 
   // 3. Prepare or generate question from current lecture terms
@@ -2639,14 +2743,14 @@ async function handlePopQuizAnswer(selectedIdx) {
   if (isCorrect) {
     playSuccessChime();
     if (fbIcon) fbIcon.innerHTML = '<svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
-    if (fbTitle) fbTitle.innerText = "Harika! Doğru Yanıt — Dikkatiniz Yenilendi!";
+    if (fbTitle) setUiText(fbTitle, "Harika! Doğru Yanıt — Dikkatiniz Yenilendi!");
     if (masteryTag) masteryTag.classList.remove("hidden");
-    if (masteryText) masteryText.innerText = `Öğrenci Profili: "${q.term}" +30% Ustalık Eklendi`;
+    if (masteryText) setUiText(masteryText, "Öğrenci Profili: \"{term}\" +30% Ustalık Eklendi", { term: q.term });
   } else {
     if (fbIcon) fbIcon.innerHTML = '<svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-    if (fbTitle) fbTitle.innerText = "Doğru Açıklama:";
+    if (fbTitle) setUiText(fbTitle, "Doğru Açıklama:");
     if (masteryTag) masteryTag.classList.remove("hidden");
-    if (masteryText) masteryText.innerText = `Öğrenci Profili: "${q.term}" İnceleme Önceliğine Alındı`;
+    if (masteryText) setUiText(masteryText, "Öğrenci Profili: \"{term}\" İnceleme Önceliğine Alındı", { term: q.term });
   }
   if (fbExpl) fbExpl.innerText = q.explanation;
 
@@ -2760,6 +2864,21 @@ function setupEyeTracker() {
   const btnDismiss = document.getElementById("btnDismissAttention");
   const selectSensitivity = document.getElementById("selectEtSensitivity");
   const overlay = document.getElementById("attentionPauseOverlay");
+  const watchPause = document.getElementById("chkWatchPause");
+  const webcamVideo = document.getElementById("webcamVideo");
+  const canvas = document.getElementById("eyeTrackerCanvas");
+  const ctx = canvas?.getContext("2d");
+  let webcamStream = null;
+  let trackingSession = 0;
+  let startingTracker = false;
+  let cameraLoopTimer = null;
+  let closeDetector = null;
+  let pipVisible = false;
+  let isSimulationMode = false;
+  let simDistractedState = false;
+  let displayedFocusPct = null;
+
+  if (watchPause && compactEyeTracker.matches) watchPause.checked = false;
 
   function getDistractionThresholdMs() {
     const val = selectSensitivity ? selectSensitivity.value : "normal";
@@ -2768,69 +2887,88 @@ function setupEyeTracker() {
     return 1800; // normal
   }
 
-  async function startEyeTracker() {
-    if (eyeTrackerActive) return;
+  function setPreviewVisible(visible) {
+    pipVisible = visible;
+    pipContainer?.classList.toggle("hidden", !visible);
+    btnTogglePip?.setAttribute("aria-expanded", String(visible));
+  }
+
+  function stopCamera() {
+    webcamStream?.getTracks().forEach((track) => track.stop());
+    webcamStream = null;
+    if (webcamVideo) webcamVideo.srcObject = null;
+  }
+
+  function releaseDistractionPause() {
+    consecutiveDistractedMs = 0;
+    consecutiveFocusedMs = 0;
+    if (distractionPausedMedia && !tabSwitchPausedMedia) {
+      clearAttentionPause();
+      resumeActiveMedia();
+    }
+  }
+
+  async function startEyeTracker(showPreview = !compactEyeTracker.matches) {
+    if (eyeTrackerActive || startingTracker) return;
+    const session = ++trackingSession;
+    startingTracker = true;
+    setEyeTrackerUIActive(true);
     showToast("Webcam başlatılıyor ve göz takip modeli yükleniyor...", "info");
 
-    const webcamVideo = document.getElementById("webcamVideo");
     try {
-      webcamStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 320, height: 240, facingMode: "user" },
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 320, height: 240, frameRate: { ideal: 12 }, facingMode: "user" },
         audio: false,
       });
-      if (webcamVideo) {
-        webcamVideo.srcObject = webcamStream;
-        await webcamVideo.play();
+      if (session !== trackingSession) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
       }
+      webcamStream = stream;
+      webcamVideo.srcObject = stream;
+      await webcamVideo.play();
     } catch (err) {
+      if (session !== trackingSession) return;
+      stopCamera();
       console.warn("Webcam access unavailable or denied:", err);
-      // Offer Simulation / Interactive Test Mode
       showToast("Kamera erişimi sağlanamadı. Simülasyon / Test Modu başlatılıyor.", "warning");
       isSimulationMode = true;
     }
 
+    if (session !== trackingSession) return;
+    startingTracker = false;
     eyeTrackerActive = true;
     updateEyeTrackerStatus("FOCUSED", "Odaklandı");
-    setEyeTrackerUIActive(true);
-
-    if (pipContainer) {
-      pipContainer.classList.remove("hidden");
-      pipVisible = true;
-    }
+    setPreviewVisible(showPreview);
 
     if (!isSimulationMode && window.FaceMesh) {
-      initMediaPipeDetector();
+      initMediaPipeDetector(session);
     } else {
+      if (!isSimulationMode) reportDetectorFailure();
       startFallbackEyeTrackingLoop();
     }
   }
 
   function stopEyeTracker() {
+    trackingSession++;
+    startingTracker = false;
     eyeTrackerActive = false;
-    if (cameraLoopInterval) {
-      clearInterval(cameraLoopInterval);
-      cameraLoopInterval = null;
-    }
-    if (webcamStream) {
-      webcamStream.getTracks().forEach((track) => track.stop());
-      webcamStream = null;
-    }
-    const webcamVideo = document.getElementById("webcamVideo");
-    if (webcamVideo) webcamVideo.srcObject = null;
-
-    if (pipContainer) pipContainer.classList.add("hidden");
-    if (overlay) overlay.classList.add("hidden");
-
-    pipVisible = false;
-    consecutiveDistractedMs = 0;
-    consecutiveFocusedMs = 0;
+    clearTimeout(cameraLoopTimer);
+    closeDetector?.();
+    closeDetector = null;
+    stopCamera();
+    setPreviewVisible(false);
+    isSimulationMode = false;
+    simDistractedState = false;
+    if (watchPause) watchPause.checked = false;
+    releaseDistractionPause();
     setEyeTrackerUIActive(false);
     updateEyeTrackerStatus("OFF", "Takip Kapalı");
     showToast("Göz takibi durduruldu.", "info");
   }
 
   function toggleEyeTracker() {
-    if (eyeTrackerActive) {
+    if (eyeTrackerActive || startingTracker) {
       stopEyeTracker();
     } else {
       startEyeTracker();
@@ -2843,44 +2981,41 @@ function setupEyeTracker() {
 
   if (btnToggleNav) btnToggleNav.addEventListener("click", toggleEyeTracker);
   if (btnToggleToolbar) btnToggleToolbar.addEventListener("click", toggleEyeTracker);
+  watchPause?.addEventListener("change", () => {
+    if (!watchPause.checked) releaseDistractionPause();
+  });
 
   if (btnTogglePip) {
     btnTogglePip.addEventListener("click", () => {
       if (!eyeTrackerActive) {
-        startEyeTracker();
+        startEyeTracker(true);
         return;
       }
-      pipVisible = !pipVisible;
-      if (pipContainer) pipContainer.classList.toggle("hidden", !pipVisible);
+      setPreviewVisible(!pipVisible);
     });
   }
 
-  if (btnMinimizePip) {
-    btnMinimizePip.addEventListener("click", () => {
-      pipVisible = false;
-      if (pipContainer) pipContainer.classList.add("hidden");
-    });
-  }
+  btnMinimizePip?.addEventListener("click", () => setPreviewVisible(false));
+  pipContainer?.addEventListener("click", (event) => {
+    if (!isSimulationMode || event.target.closest("button")) return;
+    simDistractedState = !simDistractedState;
+    showToast(simDistractedState ? "Simülasyon: Dikkat Dağıldı!" : "Simülasyon: Ekrana Odaklandı", "info");
+  });
 
   if (btnResume) {
     btnResume.addEventListener("click", () => {
-      if (overlay) overlay.classList.add("hidden");
-      consecutiveDistractedMs = 0;
+      clearAttentionPause();
+      snoozeAttentionUntil = Date.now() + 6000;
       resumeActiveMedia();
-      distractionPausedMedia = false;
-      tabSwitchPausedMedia = false;
       showToast("Video devam ettirildi.", "success");
     });
   }
 
   if (btnDismiss) {
     btnDismiss.addEventListener("click", () => {
-      if (overlay) overlay.classList.add("hidden");
+      clearAttentionPause();
       snoozeAttentionUntil = Date.now() + 60000; // 1 min snooze
-      consecutiveDistractedMs = 0;
       resumeActiveMedia();
-      distractionPausedMedia = false;
-      tabSwitchPausedMedia = false;
       showToast("Duraklatma uyarısı 1 dakika ertelendi.", "info");
     });
   }
@@ -2888,10 +3023,12 @@ function setupEyeTracker() {
   const btnLaunchDirect = document.getElementById("btnLaunchPlayerDirect");
   if (btnLaunchDirect) {
     btnLaunchDirect.addEventListener("click", async () => {
+      youtubeInspection?.abort();
       const emptyEl = document.getElementById("emptyState");
       const resultsEl = document.getElementById("resultsView");
       if (emptyEl) emptyEl.classList.add("hidden");
       if (resultsEl) resultsEl.classList.remove("hidden");
+      resultsEl?.focus();
       const ytContainer = document.getElementById("ytPlayerContainer");
       if (ytContainer) ytContainer.classList.remove("hidden");
 
@@ -2901,63 +3038,90 @@ function setupEyeTracker() {
         loadYouTubeVideo("rz5JCvMlCMs");
       }
       startEyeTracker();
-      showToast("Örnek ders (TR-1), interaktif transkript ve göz takibi yüklendi!", "success");
     });
   }
 
-  // MediaPipe FaceMesh Initialization
-  function initMediaPipeDetector() {
+  function reportDetectorFailure() {
+    stopCamera();
+    isSimulationMode = true;
+    showToast("Göz takip modeli yüklenemedi. Simülasyon / Test Modu başlatılıyor.", "warning");
+  }
+
+  function initMediaPipeDetector(session) {
     try {
-      faceMeshDetector = new window.FaceMesh({
+      const detector = new window.FaceMesh({
         locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`,
       });
+      let frame = Promise.resolve();
+      closeDetector = () => {
+        frame.catch(() => {}).then(() => detector.close()).catch((err) => {
+          console.warn("Could not release the eye tracker:", err);
+        });
+      };
 
-      faceMeshDetector.setOptions({
+      detector.setOptions({
         maxNumFaces: 1,
         refineLandmarks: true, // Enables iris landmarks (468-477)
         minDetectionConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
 
-      faceMeshDetector.onResults(onFaceMeshResults);
+      detector.onResults((results) => {
+        if (session === trackingSession && !document.hidden) onFaceMeshResults(results);
+      });
+      let lastCameraTime = -1;
+      const frameDelay = compactEyeTracker.matches ? 300 : 100;
 
-      const webcamVideo = document.getElementById("webcamVideo");
+      async function processFrame() {
+        if (session !== trackingSession) return;
+        if (!document.hidden && webcamVideo.readyState >= 2 && webcamVideo.currentTime !== lastCameraTime) {
+          lastCameraTime = webcamVideo.currentTime;
+          try {
+            frame = detector.send({ image: webcamVideo });
+            await frame;
+          } catch (err) {
+            if (session === trackingSession) fallbackFromDetector(err);
+            return;
+          }
+        }
+        if (session === trackingSession) cameraLoopTimer = setTimeout(processFrame, frameDelay);
+      }
+
       lastFrameTime = Date.now();
-
-      cameraLoopInterval = setInterval(async () => {
-        if (!eyeTrackerActive || !webcamVideo || webcamVideo.readyState < 2) return;
-        try {
-          await faceMeshDetector.send({ image: webcamVideo });
-        } catch (_) {}
-      }, 100); // 10 FPS is ultra lightweight (<3% CPU) while completely responsive
+      cameraLoopTimer = setTimeout(processFrame, frameDelay);
     } catch (err) {
-      console.warn("Failed to initialize MediaPipe FaceMesh, falling back to lightweight tracking:", err);
-      startFallbackEyeTrackingLoop();
+      fallbackFromDetector(err);
     }
   }
 
-  // Fallback / Simulation Tracking Loop (ensures zero crashes if CDN is down or mock testing)
-  function startFallbackEyeTrackingLoop() {
-    if (cameraLoopInterval) clearInterval(cameraLoopInterval);
-    const canvas = document.getElementById("eyeTrackerCanvas");
-    const ctx = canvas ? canvas.getContext("2d") : null;
+  function fallbackFromDetector(err) {
+    console.warn("Eye tracking model unavailable:", err);
+    closeDetector?.();
+    closeDetector = null;
+    reportDetectorFailure();
+    startFallbackEyeTrackingLoop();
+  }
 
-    cameraLoopInterval = setInterval(() => {
-      if (!eyeTrackerActive) return;
+  function startFallbackEyeTrackingLoop() {
+    const session = trackingSession;
+    lastFrameTime = Date.now();
+
+    function simulateFrame() {
+      if (session !== trackingSession) return;
+      cameraLoopTimer = setTimeout(simulateFrame, 150);
       const now = Date.now();
-      const delta = now - lastFrameTime;
+      const delta = Math.min(300, now - lastFrameTime);
       lastFrameTime = now;
+      if (document.hidden) return;
 
       // In simulation mode, user can toggle distraction by clicking PIP window
-      let isDistracted = simDistractedState;
-      let reason = "Simüle Edilmiş Dikkat Dağınıklığı (Pencereye tıklayarak odaklanın)";
+      const reason = "Simüle Edilmiş Dikkat Dağınıklığı (Pencereye tıklayarak odaklanın)";
+      handleAttentionEvaluation(simDistractedState, reason, delta);
 
-      handleAttentionEvaluation(isDistracted, reason, delta, 0.5, 0.5);
-
-      if (ctx && canvas) {
+      if (pipVisible && ctx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         // Draw test iris & focus reticle
-        ctx.strokeStyle = isDistracted ? "#f43f5e" : "#10b981";
+        ctx.strokeStyle = simDistractedState ? "#f43f5e" : "#10b981";
         ctx.lineWidth = 2;
         const cx = canvas.width / 2;
         const cy = canvas.height / 2;
@@ -2966,17 +3130,8 @@ function setupEyeTracker() {
         ctx.arc(cx + 30, cy, 12, 0, Math.PI * 2);
         ctx.stroke();
       }
-    }, 150);
-
-    if (pipContainer) {
-      pipContainer.title = "Simülasyon Modu: Tıklayarak Odak / Dikkat Dağınıklığını Değiştirin";
-      pipContainer.onclick = () => {
-        if (isSimulationMode) {
-          simDistractedState = !simDistractedState;
-          showToast(simDistractedState ? "Simülasyon: Dikkat Dağıldı!" : "Simülasyon: Ekrana Odaklandı", "info");
-        }
-      };
     }
+    cameraLoopTimer = setTimeout(simulateFrame, 150);
   }
 
   // Real-time FaceMesh Results Processing
@@ -2987,19 +3142,17 @@ function setupEyeTracker() {
     const delta = Math.min(300, Math.max(30, now - lastFrameTime));
     lastFrameTime = now;
 
-    const canvas = document.getElementById("eyeTrackerCanvas");
-    const ctx = canvas ? canvas.getContext("2d") : null;
-    if (ctx && canvas) {
-      if (canvas.width !== canvas.clientWidth) {
-        canvas.width = canvas.clientWidth || 195;
-        canvas.height = canvas.clientHeight || 130;
+    if (pipVisible && ctx) {
+      if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+        canvas.width = canvas.clientWidth;
+        canvas.height = canvas.clientHeight;
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
     if (!results || !results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
       // No face in webcam frame
-      handleAttentionEvaluation(true, "Kamera karşısında öğrenci algılanamadı (Ekrandan uzaklaşıldı)", delta, 0.5, 0.5);
+      handleAttentionEvaluation(true, "Kamera karşısında öğrenci algılanamadı (Ekrandan uzaklaşıldı)", delta);
       return;
     }
 
@@ -3054,7 +3207,7 @@ function setupEyeTracker() {
     }
 
     // Draw eye mesh contours and iris indicators on PIP canvas
-    if (ctx && canvas) {
+    if (pipVisible && ctx) {
       ctx.strokeStyle = "rgba(139, 92, 246, 0.6)";
       ctx.lineWidth = 1.5;
 
@@ -3116,54 +3269,30 @@ function setupEyeTracker() {
       reason = "Gözler ekrandan uzaklaştı (Odak dağıldı)";
     }
 
-    handleAttentionEvaluation(isDistracted, reason, delta, irisHorizRatio, pitchRatio);
+    handleAttentionEvaluation(isDistracted, reason, delta);
   }
 
   // Unified Attention State Evaluator
-  function handleAttentionEvaluation(isDistracted, reason, deltaMs, irisX, pitchY) {
+  function handleAttentionEvaluation(isDistracted, reason, deltaMs) {
     totalFramesTracked++;
     const thresholdMs = getDistractionThresholdMs();
     const autoResumeChecked = document.getElementById("chkAutoResume")?.checked ?? true;
-    const chkWatch = document.getElementById("chkWatchPause");
-    const isWatchPauseActive = chkWatch ? chkWatch.checked : true;
+    const isWatchPauseActive = watchPause?.checked ?? true;
 
     if (isDistracted) {
-      if (!isWatchPauseActive) {
-        return;
-      }
       consecutiveDistractedMs += deltaMs;
       consecutiveFocusedMs = 0;
 
       if (consecutiveDistractedMs >= thresholdMs) {
         updateEyeTrackerStatus("DISTRACTED", "Dikkat Dağınık");
 
-        // Action: Auto-Pause Video if video is playing and not snoozed!
-        if (Date.now() > snoozeAttentionUntil) {
-          const wasPlaying = isAnyMediaPlaying();
-          if (wasPlaying || distractionPausedMedia) {
-            pauseActiveMedia();
-            distractionPausedMedia = true;
-
-            // Trigger overlay
-            if (overlay && overlay.classList.contains("hidden")) {
-              overlay.classList.remove("hidden");
-              playAttentionChime();
-              attentionPauseCount++;
-
-              const alertEmoji = document.getElementById("attentionAlertEmoji");
-              const alertTitle = document.getElementById("attentionAlertTitle");
-              const reasonEl = document.getElementById("attentionPauseReason");
-              const liveMsg = document.getElementById("attentionLiveMsg");
-
-              if (alertEmoji) alertEmoji.innerHTML = '<svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
-              if (alertTitle) alertTitle.innerText = "Dikkat Dağınıklığı Algılandı!";
-              if (reasonEl) reasonEl.innerText = `${reason}. Ders videosu odaklanmanız için otomatik duraklatıldı.`;
-              if (liveMsg) liveMsg.innerText = "Ekrana tekrar odaklandığınızda video devam edecektir...";
-
-              const pauseCountEl = document.getElementById("etPauseCount");
-              if (pauseCountEl) pauseCountEl.innerText = String(attentionPauseCount);
-            }
-          }
+        if (isWatchPauseActive && !distractionPausedMedia && !tabSwitchPausedMedia &&
+            Date.now() > snoozeAttentionUntil && isAnyMediaPlaying() && pauseActiveMedia()) {
+          distractionPausedMedia = true;
+          attentionPauseCount++;
+          showAttentionPauseOverlay("watch", reason);
+          const pauseCountEl = document.getElementById("etPauseCount");
+          if (pauseCountEl) pauseCountEl.textContent = String(attentionPauseCount);
         }
       } else if (consecutiveDistractedMs >= (thresholdMs * 0.45)) {
         updateEyeTrackerStatus("WARNING", "Dikkat Kayması");
@@ -3179,8 +3308,7 @@ function setupEyeTracker() {
 
         // Action: Auto-Resume if auto-resume is enabled and overlay is open
         if (autoResumeChecked && overlay && !overlay.classList.contains("hidden") && distractionPausedMedia) {
-          overlay.classList.add("hidden");
-          distractionPausedMedia = false;
+          clearAttentionPause();
           resumeActiveMedia();
           showToast("Odaklanma algılandı. Video otomatik devam ediyor.", "success");
         }
@@ -3191,58 +3319,57 @@ function setupEyeTracker() {
     const focusPct = totalFramesTracked > 0
       ? Math.round((focusedFramesCount / totalFramesTracked) * 100)
       : 100;
+    if (focusPct === displayedFocusPct) return;
+    displayedFocusPct = focusPct;
 
     const fillEl = document.getElementById("pipScoreFill");
     const numEl = document.getElementById("pipScoreNum");
     const focusLabel = document.getElementById("etFocusPercent");
     if (fillEl) fillEl.style.width = `${focusPct}%`;
-    if (numEl) numEl.innerText = `${focusPct}%`;
-    if (focusLabel) focusLabel.innerText = `${focusPct}%`;
-  }
-
-  function updateEyeTrackerStatus(state, label) {
-    const etStatusDot = document.getElementById("etStatusDot");
-    const etStatusLabel = document.getElementById("etStatusLabel");
-    const pipStatusDot = document.getElementById("pipStatusDot");
-    const pipStatusText = document.getElementById("pipStatusText");
-    const pill = document.getElementById("btnToggleEyeTrackerPill");
-    const pillBadge = document.getElementById("eyeTrackerPillBadge");
-
-    if (etStatusLabel) etStatusLabel.innerText = label;
-    if (pipStatusText) pipStatusText.innerText = label;
-
-    [etStatusDot, pipStatusDot].forEach((dot) => {
-      if (!dot) return;
-      dot.className = "status-pulse-dot";
-      if (state === "FOCUSED") dot.classList.add("online", "green");
-      else if (state === "WARNING") dot.classList.add("warning");
-      else if (state === "DISTRACTED") dot.classList.add("distracted");
-    });
-
-    if (pill && pillBadge) {
-      pill.classList.remove("active", "distracted");
-      if (state === "FOCUSED") {
-        pill.classList.add("active");
-        pillBadge.innerText = "Eye Tracker: Odaklandı";
-      } else if (state === "DISTRACTED") {
-        pill.classList.add("distracted");
-        pillBadge.innerText = "Eye Tracker: Dağınık!";
-      } else if (state === "WARNING") {
-        pillBadge.innerText = "Eye Tracker: Uyarı";
-      } else {
-        pillBadge.innerText = "Eye Tracker: Kapalı";
-      }
-    }
+    if (numEl) numEl.textContent = `${focusPct}%`;
+    if (focusLabel) focusLabel.textContent = `${focusPct}%`;
   }
 
   function setEyeTrackerUIActive(isActive) {
-    const btnNav = document.getElementById("btnToggleEyeTrackerPill");
-    const btnToolbar = document.getElementById("btnToggleEyeTracker");
     const textToolbar = document.getElementById("etToggleText");
+    if (btnToggleNav) btnToggleNav.classList.toggle("active", isActive);
+    if (btnToggleToolbar) btnToggleToolbar.classList.toggle("active", isActive);
+    if (textToolbar) setUiText(textToolbar, isActive ? "Göz Takibini Kapat" : "Göz Takibini Başlat");
+  }
+}
 
-    if (btnNav) btnNav.classList.toggle("active", isActive);
-    if (btnToolbar) btnToolbar.classList.toggle("active", isActive);
-    if (textToolbar) textToolbar.innerText = isActive ? "Göz Takibini Kapat" : "Göz Takibini Başlat";
+function updateEyeTrackerStatus(state, label) {
+  const status = `${state}:${label}`;
+  if (status === lastEyeTrackerStatus) return;
+  lastEyeTrackerStatus = status;
+  const etStatusDot = document.getElementById("etStatusDot");
+  const etStatusLabel = document.getElementById("etStatusLabel");
+  const pipStatusDot = document.getElementById("pipStatusDot");
+  const pipStatusText = document.getElementById("pipStatusText");
+  const pill = document.getElementById("btnToggleEyeTrackerPill");
+  const pillBadge = document.getElementById("eyeTrackerPillBadge");
+
+  setUiText(etStatusLabel, label);
+  setUiText(pipStatusText, label);
+
+  [etStatusDot, pipStatusDot].forEach((dot) => {
+    if (!dot) return;
+    dot.className = "status-pulse-dot";
+    if (state === "FOCUSED") dot.classList.add("online", "green");
+    else if (state === "WARNING") dot.classList.add("warning");
+    else if (state === "DISTRACTED") dot.classList.add("distracted");
+  });
+
+  if (pill && pillBadge) {
+    pill.classList.toggle("active", eyeTrackerActive);
+    pill.classList.toggle("distracted", state === "DISTRACTED");
+    if (state === "DISTRACTED") {
+      setUiText(pillBadge, "Dikkat dağıldı");
+    } else if (state === "WARNING") {
+      setUiText(pillBadge, "Göz takibi uyarısı");
+    } else {
+      setUiText(pillBadge, eyeTrackerActive ? "Göz takibi etkin" : "Göz takibi kapalı");
+    }
   }
 }
 
@@ -3325,7 +3452,7 @@ function setupManimator() {
       if (pdfInput.files && pdfInput.files[0]) {
         pdfNameBadge.textContent = pdfInput.files[0].name;
       } else {
-        pdfNameBadge.textContent = "Dosya seçilmedi";
+        setUiText(pdfNameBadge, "Dosya seçilmedi");
       }
     });
   }
@@ -3415,9 +3542,9 @@ function setupManimator() {
   // Generation Handler
   if (btnGen) {
     btnGen.addEventListener("click", async () => {
-      const origText = btnGen.innerHTML;
+      const originalChildren = [...btnGen.childNodes];
       btnGen.disabled = true;
-      btnGen.innerHTML = `<svg class="ui-icon spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> <span>Video Üretiliyor...</span>`;
+      btnGen.innerHTML = `<svg class="ui-icon spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> ${uiHtml("Video Üretiliyor...")}`;
       if (stepper) stepper.classList.remove("hidden");
       if (resultDeck) resultDeck.classList.add("hidden");
 
@@ -3495,7 +3622,7 @@ function setupManimator() {
         currentGeneratedData = responseData;
         renderManimatorResults(responseData);
         if (responseData.script_backend_error) {
-          showToast(`Video şablonla üretildi; seçilen LLM yanıt vermedi: ${responseData.script_backend_error}`, "warning");
+          showToast("Video şablonla üretildi; seçilen LLM yanıt vermedi: {error}", "warning", { error: responseData.script_backend_error });
         } else {
           showToast("Özel anlatım videosu başarıyla üretildi!", "success");
         }
@@ -3504,11 +3631,12 @@ function setupManimator() {
         clearTimeout(stepTimer2);
         clearTimeout(stepTimer3);
         console.error("Manimator generation error:", err);
-        showToast(`Video üretimi sırasında hata: ${err.message}`, "error");
+        showToast("Video üretimi sırasında hata: {error}", "error", { error: err.message });
       } finally {
         if (stepper) stepper.classList.add("hidden");
         btnGen.disabled = false;
-        btnGen.innerHTML = origText;
+        btnGen.replaceChildren(...originalChildren);
+        refreshUiMarkup(btnGen);
       }
     });
   }
@@ -3661,10 +3789,13 @@ function setupHelperSlide() {
   const btnRewind = document.getElementById("btnSlideRewind10");
   const btnSpeak = document.getElementById("btnSlideSpeak");
   const btnDeepAI = document.getElementById("btnDeepSlideAI");
+  const generationStatus = document.getElementById("slideGenerationStatus");
   const btnFullscreen = document.getElementById("btnFullscreenSlide");
   const selectTheme = document.getElementById("selectSlideTheme");
 
   let activeSlideTime = 0;
+  let slideRevision = 0;
+  let diagramRevision = 0;
 
   // Initialize Mermaid with presentation dark styling & large readable fonts
   if (window.mermaid) {
@@ -3672,7 +3803,7 @@ function setupHelperSlide() {
       window.mermaid.initialize({
         startOnLoad: false,
         theme: "dark",
-        securityLevel: "loose",
+        securityLevel: "strict",
         fontFamily: "Inter, system-ui, sans-serif",
         fontSize: 16,
         themeVariables: {
@@ -3690,8 +3821,8 @@ function setupHelperSlide() {
         },
         flowchart: {
           useMaxWidth: false,
-          htmlLabels: true,
-          curve: "basis",
+          htmlLabels: false,
+          curve: "linear",
           nodeSpacing: 50,
           rankSpacing: 50,
           padding: 16,
@@ -3834,6 +3965,7 @@ function setupHelperSlide() {
   // Render Structured Presentation Slide
   function renderStructuredSlide(spec) {
     if (!spec) return;
+    const revision = ++diagramRevision;
 
     const mainTitleEl = document.getElementById("slideMainTitle");
     const subTitleEl = document.getElementById("slideSubTitle");
@@ -3844,9 +3976,19 @@ function setupHelperSlide() {
     const quoteEl = document.getElementById("slideTranscriptQuote");
     const mermaidContainer = document.getElementById("slideMermaidContainer");
 
-    if (mainTitleEl) mainTitleEl.innerText = spec.title || "Ders Konusu";
-    if (subTitleEl) subTitleEl.innerText = spec.subtitle || "Videoda son dinlenen bölümün yapay zeka tarafından görselleştirilmiş özeti";
-    if (coreSummaryEl) coreSummaryEl.innerHTML = `<strong>Ana Fikir:</strong> ${escapeHtml(spec.core_takeaway || spec.core_summary || "Temel kavram anlatımı.")}`;
+    setUiFallback(mainTitleEl, spec.title, "Ders Konusu");
+    setUiFallback(subTitleEl, spec.generation_source === "llm" ? spec.subtitle : null, "Dersin bu bölümünden kavramlar ve bağlantılar");
+    if (spec.generation_model === "Qwen/Qwen3.5-4B") {
+      setUiText(generationStatus, "Yerel yedek: Qwen 3.5 4B");
+    } else if (spec.generation_model === "evren/deepseek-v4.1-flash") {
+      setUiText(generationStatus, "Üreten model: {model}", { model: "EVREN DeepSeek V4.1 Flash" });
+    } else {
+      setUiText(generationStatus, "Hazır slayt");
+    }
+    if (coreSummaryEl) {
+      const takeaway = spec.core_takeaway || spec.core_summary;
+      setUiFallback(coreSummaryEl, takeaway, "Temel kavram anlatımı.");
+    }
 
     // Terms & Cards Grid
     if (termsGridEl) {
@@ -3858,68 +4000,73 @@ function setupHelperSlide() {
           cardEl.className = "slide-term-card";
           const title = card.title || card.term || "Kavram";
           const desc = card.desc || card.explanation || "";
-          const iconSvg = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
           cardEl.innerHTML = `
             <div class="slide-term-header">
-              <span class="slide-term-name">${iconSvg} ${escapeHtml(title)}</span>
-              ${card.timestamp ? `<span class="badge-subtle" style="font-size:0.65rem">${card.timestamp}</span>` : ""}
+              <span class="slide-term-name">${escapeHtml(title)}</span>
+              ${card.timestamp != null ? `<span class="badge-subtle">${escapeHtml(card.timestamp)}</span>` : ""}
             </div>
             <p class="slide-term-desc">${escapeHtml(desc)}</p>
           `;
           termsGridEl.appendChild(cardEl);
         });
       } else {
-        termsGridEl.innerHTML = `<p style="color:var(--text-muted);font-size:0.82rem;">Bu zaman diliminde özel bir teknik terim tanımlanmamış.</p>`;
+        termsGridEl.innerHTML = `<p style="color:var(--text-muted);font-size:0.82rem;">${uiHtml("Bu zaman diliminde özel bir teknik terim tanımlanmamış.")}</p>`;
       }
     }
 
-    // Analogy
-    if (analogyText) {
-      analogyText.innerText = spec.analogy || "Bu konu, süreçlerin adım adım ve kontrollü yürütülmesini sağlayan bir rehber gibidir.";
-    }
+    setUiFallback(analogyText, spec.analogy, "");
+    document.getElementById("slideAnalogyBox").classList.toggle("hidden", !spec.analogy);
+    setUiFallback(examTipText, spec.exam_tip, "");
+    document.getElementById("slideExamTipBox").classList.toggle("hidden", !spec.exam_tip);
 
-    // Exam Golden Tip
-    if (examTipText) {
-      examTipText.innerText = spec.exam_tip || "Sınavda bu konunun temel tanımına ve diğer kavramlarla olan neden-sonuç bağına dikkat edin.";
-    }
+    const check = spec.check;
+    const checkBox = document.getElementById("slideCheckBox");
+    checkBox.classList.toggle("hidden", !(check?.question && check?.answer));
+    document.getElementById("slideCheckQuestion").textContent = check?.question || "";
+    document.getElementById("slideCheckAnswer").textContent = check?.answer || "";
+    document.getElementById("slideCheckDetails").open = false;
 
     // Quote
     if (quoteEl) {
-      quoteEl.innerText = spec.recent_quote || spec.recent_transcript || "...";
+      const quote = spec.recent_quote || spec.recent_transcript || "";
+      quoteEl.textContent = quote;
+      quoteEl.closest("details").classList.toggle("hidden", !quote);
     }
 
-    // Render Mermaid Diagram
-    if (mermaidContainer && spec.mermaid_diagram && window.mermaid) {
-      const diagramCode = spec.mermaid_diagram.trim();
-      const diagramId = "slide_diag_" + Math.random().toString(36).substring(2, 9);
-      try {
-        window.mermaid.render(diagramId, diagramCode).then((rendered) => {
-          mermaidContainer.innerHTML = rendered.svg;
-          if (lbModal && !lbModal.classList.contains("hidden") && lbContainer) {
-            lbContainer.innerHTML = rendered.svg;
-          }
-        }).catch(() => {
-          mermaidContainer.innerHTML = `
-            <div style="background:rgba(255,255,255,0.03);padding:0.75rem;border-radius:6px;width:100%;font-size:0.82rem;color:var(--accent-cyan);line-height:1.6;">
-              <span style="font-weight:bold;color:#c4b5fd;">Kavram Akışı:</span><br/>
-              ${escapeHtml(diagramCode.replace(/graph\s+(?:LR|TD|TB);?/gi, "").trim())}
-            </div>
-          `;
-        });
-      } catch (err) {
-        console.warn("Mermaid error:", err);
-      }
+    function updateDiagram(markup) {
+      if (revision !== diagramRevision) return;
+      mermaidContainer.innerHTML = markup;
+      if (lbModal && !lbModal.classList.contains("hidden") && lbContainer) lbContainer.innerHTML = markup;
+    }
+
+    const links = spec.concept_links;
+    if (Array.isArray(links) && links.length > 0) {
+      const rows = links.map(link => `
+        <li><strong>${escapeHtml(link.from)}</strong>
+          <span class="slide-concept-relation">→ ${escapeHtml(link.relation)} →</span>
+          <strong>${escapeHtml(link.to)}</strong></li>
+      `).join("");
+      updateDiagram(`<ul class="slide-concept-list">${rows}</ul>`);
+    } else {
+      updateDiagram(`<p class="slide-diagram-placeholder">${uiHtml("Şema yüklenemedi.")}</p>`);
+    }
+    if (spec.mermaid_diagram && window.mermaid?.render) {
+      Promise.resolve()
+        .then(() => window.mermaid.render(`slide_diag_${revision}`, spec.mermaid_diagram))
+        .then(rendered => updateDiagram(rendered.svg))
+        .catch(error => console.warn("Mermaid slide rendering:", error));
     }
   }
 
   async function openHelperSlide() {
+    const revision = ++slideRevision;
     // 1. Immediately pause active media so the student can focus on the slide
     pauseActiveMedia();
 
     // 2. Read current video position
     activeSlideTime = getCurrentVideoTime();
     const t = activeSlideTime;
-    const windowStart = Math.max(0, t - 45);
+    const windowStart = Math.max(0, t - 50);
 
     const timeRangeEl = document.getElementById("slideTimeRange");
     if (timeRangeEl) {
@@ -3937,13 +4084,14 @@ function setupHelperSlide() {
 
     const recentText = recentSegs.length > 0
       ? recentSegs.map((s) => s.text.trim()).join(" ")
-      : (currentResult?.asr?.text || "Ders anlatımı devam ediyor...").slice(0, 300);
+      : (currentResult?.asr?.text || "").slice(0, 300);
 
     const recentLower = recentText.toLowerCase();
     let relevantTerms = terms.filter((item) => {
       const termName = (item.term || "").toLowerCase().trim();
       if (!termName) return false;
-      const startSec = item.start != null ? Number(item.start) : null;
+      const termStart = item.start_s ?? item.start;
+      const startSec = termStart != null ? Number(termStart) : null;
       const inWindow = startSec !== null && startSec >= windowStart && startSec <= (t + 5);
       return inWindow || recentLower.includes(termName);
     });
@@ -3957,10 +4105,9 @@ function setupHelperSlide() {
     // Instant local presentation spec
     const instantSpec = {
       title: topicName,
-      subtitle: "Videoda son dinlenen bölümün yapay zeka tarafından görselleştirilmiş özeti",
       core_takeaway: relevantTerms.length > 0
         ? `${relevantTerms[0].term}: ${relevantTerms[0].explanation || "Temel kavram anlatımı."}`
-        : recentText.slice(0, 160) + "...",
+        : recentText.length > 160 ? recentText.slice(0, 160) + "…" : recentText,
       mermaid_diagram: "graph LR\n  A[\"Başlangıç & Plan\"] --> B[\"Yürütme & Analiz\"]\n  B --> C[\"Sonuç & Kazanım\"]",
       cards: relevantTerms.map(t => ({
         icon: "",
@@ -3968,8 +4115,6 @@ function setupHelperSlide() {
         desc: t.explanation,
         timestamp: t.timestamp,
       })),
-      analogy: "Bu konu, hedefe ulaşırken düzenli aralıklarla haritayı kontrol etmeye benzer: Sapmaları erkenden görerek projeyi başarıyla tamamlarsınız.",
-      exam_tip: `${topicName} kavramının diğer aşamalarla olan neden-sonuç ilişkilerine ve formüllerine dikkat edin.`,
       recent_quote: recentText,
     };
 
@@ -3995,7 +4140,7 @@ function setupHelperSlide() {
         });
         if (res.ok) {
           const data = await res.json();
-          if (data.slide_spec) {
+          if (revision === slideRevision && data.slide_spec) {
             renderStructuredSlide(data.slide_spec);
           }
         }
@@ -4006,6 +4151,8 @@ function setupHelperSlide() {
   }
 
   function closeHelperSlide() {
+    slideRevision += 1;
+    diagramRevision += 1;
     closeDiagramLightbox();
     if (modal) modal.classList.add("hidden");
     if (windowWrapper) windowWrapper.classList.remove("fullscreen");
@@ -4028,7 +4175,7 @@ function setupHelperSlide() {
       const rewindTo = Math.max(0, activeSlideTime - 10.0);
       closeHelperSlide();
       seekPlayerTo(rewindTo);
-      showToast(`10 saniye geri alındı (${formatTime(rewindTo)}) ve başlatılıyor.`, "info");
+      showToast("10 saniye geri alındı ({time}) ve başlatılıyor.", "info", { time: formatTime(rewindTo) });
     });
   }
 
@@ -4045,42 +4192,42 @@ function setupHelperSlide() {
     });
   }
 
-  // Deep AI Slide Generation with local Qwen 3.5
   if (btnDeepAI) {
     btnDeepAI.addEventListener("click", async () => {
-      const origText = btnDeepAI.innerHTML;
+      const jobId = currentResult?.job_id || (currentVideoId ? `preview_${currentVideoId}` : null);
+      if (!jobId) {
+        showToast("Slaytı yeniden tasarlamak için önce bir ders açın.", "info");
+        return;
+      }
+      const revision = ++slideRevision;
+      const originalChildren = [...btnDeepAI.childNodes];
       btnDeepAI.disabled = true;
-      btnDeepAI.innerHTML = `<svg class="ui-icon spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Qwen 3.5 Tasarlıyor...`;
-      showToast("Yerel Qwen 3.5 modeli slaytı ve kavram şemasını baştan tasarlıyor...", "info");
+      btnDeepAI.innerHTML = `<svg class="ui-icon spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> ${uiHtml("Slayt hazırlanıyor…")}`;
+      setUiText(generationStatus, "DeepSeek hazırlanıyor. Gerekirse Qwen 3.5 4B devreye girer.");
 
       try {
-        const deepTargetJobId = currentResult?.job_id || (currentVideoId ? `preview_${currentVideoId}` : null);
-        if (deepTargetJobId) {
-          const res = await fetch("/api/helper-slide", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              job_id: deepTargetJobId,
-              current_time_s: activeSlideTime,
-              generate_deep_slide: true,
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.slide_spec) {
-              renderStructuredSlide(data.slide_spec);
-              showToast("Slayt Qwen 3.5 tarafından baştan tasarlandı!", "success");
-              return;
-            }
-          }
+        const res = await fetch("/api/helper-slide", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ job_id: jobId, current_time_s: activeSlideTime, generate_deep_slide: true }),
+        });
+        if (!res.ok) throw new Error(`Slide request failed (${res.status})`);
+        const { slide_spec: spec } = await res.json();
+        if (revision !== slideRevision) return;
+        if (spec?.generation_source === "llm") {
+          renderStructuredSlide(spec);
+        } else {
+          setUiText(generationStatus, "Yapay zekâ slaytı hazırlanamadı. Önceki slayt açık.");
         }
-        showToast("Slayt güncellendi.", "info");
       } catch (err) {
         console.warn("Deep slide generation error:", err);
-        showToast("Yapay zeka slayt tasarımı tamamlandı.", "info");
+        if (revision === slideRevision) {
+          setUiText(generationStatus, "Yapay zekâ slaytı hazırlanamadı. Önceki slayt açık.");
+        }
       } finally {
         btnDeepAI.disabled = false;
-        btnDeepAI.innerHTML = origText;
+        btnDeepAI.replaceChildren(...originalChildren);
+        refreshUiMarkup(btnDeepAI);
       }
     });
   }
@@ -4124,15 +4271,13 @@ function setupTabVisibilityTracker() {
   document.addEventListener("visibilitychange", () => {
     const isTabPauseActive = chkTab ? chkTab.checked : true;
     const autoResumeChecked = document.getElementById("chkAutoResume")?.checked ?? true;
-    const overlay = document.getElementById("attentionPauseOverlay");
     const tabCountEl = document.getElementById("etTabSwitchCount");
     const pauseCountEl = document.getElementById("etPauseCount");
 
     if (document.hidden || document.visibilityState === "hidden") {
       // User switched away to another tab
-      if (isTabPauseActive && isAnyMediaPlaying()) {
+      if (isTabPauseActive && !tabSwitchPausedMedia && isAnyMediaPlaying() && pauseActiveMedia()) {
         tabSwitchPausedMedia = true;
-        pauseActiveMedia();
         tabSwitchCount++;
         attentionPauseCount++;
         if (tabCountEl) tabCountEl.innerText = String(tabSwitchCount);
@@ -4144,8 +4289,7 @@ function setupTabVisibilityTracker() {
       // User returned to this tab
       if (tabSwitchPausedMedia) {
         if (autoResumeChecked) {
-          tabSwitchPausedMedia = false;
-          if (overlay) overlay.classList.add("hidden");
+          clearAttentionPause();
           resumeActiveMedia();
           updateEyeTrackerStatus("FOCUSED", "Odaklandı");
           showToast("Sekmeye geri dönüldü: Video otomatik devam ediyor.", "success");
@@ -4160,6 +4304,8 @@ function setupTabVisibilityTracker() {
   // Window blur / focus: Detect when user clicks another application/window
   let blurDebounce = null;
   window.addEventListener("blur", () => {
+    // Android camera permission prompts and system controls can blur the page.
+    if (compactEyeTracker.matches) return;
     // If user is interacting with an input/file dialog, do not pause
     if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA" || document.activeElement.tagName === "SELECT")) {
       return;
@@ -4168,9 +4314,8 @@ function setupTabVisibilityTracker() {
     if (!isTabPauseActive) return;
 
     blurDebounce = setTimeout(() => {
-      if (isAnyMediaPlaying() && !tabSwitchPausedMedia) {
+      if (!tabSwitchPausedMedia && isAnyMediaPlaying() && pauseActiveMedia()) {
         tabSwitchPausedMedia = true;
-        pauseActiveMedia();
         tabSwitchCount++;
         attentionPauseCount++;
         const tabCountEl = document.getElementById("etTabSwitchCount");
@@ -4188,12 +4333,10 @@ function setupTabVisibilityTracker() {
       clearTimeout(blurDebounce);
       blurDebounce = null;
     }
-    if (tabSwitchPausedMedia) {
+    if (!document.hidden && tabSwitchPausedMedia) {
       const autoResumeChecked = document.getElementById("chkAutoResume")?.checked ?? true;
-      const overlay = document.getElementById("attentionPauseOverlay");
       if (autoResumeChecked) {
-        tabSwitchPausedMedia = false;
-        if (overlay) overlay.classList.add("hidden");
+        clearAttentionPause();
         resumeActiveMedia();
         updateEyeTrackerStatus("FOCUSED", "Odaklandı");
         showToast("Ekrana geri dönüldü: Video otomatik devam ediyor.", "success");
@@ -4224,14 +4367,8 @@ function setupTabVisibilityTracker() {
   // Auto-activate eye tracker when HTML5 video or audio plays, if chkWatch is checked
   const vidPlayer = document.getElementById("videoPlayer");
   const audPlayer = document.getElementById("audioPlayer");
-  const onMediaPlayTrigger = () => {
-    const watchChk = document.getElementById("chkWatchPause");
-    if (watchChk && watchChk.checked && !eyeTrackerActive && typeof window.startEyeTracker === "function") {
-      window.startEyeTracker();
-    }
-  };
-  if (vidPlayer) vidPlayer.addEventListener("play", onMediaPlayTrigger);
-  if (audPlayer) audPlayer.addEventListener("play", onMediaPlayTrigger);
+  if (vidPlayer) vidPlayer.addEventListener("play", handleLessonPlayback);
+  if (audPlayer) audPlayer.addEventListener("play", handleLessonPlayback);
 }
 
 // ==========================================================================
@@ -4458,7 +4595,7 @@ async function renderCornellNotesModal() {
   if (titleEl) titleEl.innerText = sheetData.title || lectureTitle;
   if (dateEl) dateEl.innerText = sheetData.date || new Date().toLocaleDateString("tr-TR");
   if (durEl) durEl.innerText = sheetData.duration || "--:--";
-  if (countEl) countEl.innerText = `${sheetData.total_terms || 0} Terim`;
+  if (countEl) setUiText(countEl, "{count} Terim", { count: sheetData.total_terms || 0 });
 
   // Render Cues Column (Left)
   if (cuesContent) {
@@ -4477,7 +4614,7 @@ async function renderCornellNotesModal() {
       if (timeBtn && c.time_s != null) {
         timeBtn.addEventListener("click", () => {
           seekPlayerTo(Number(c.time_s));
-          showToast(`Videoda ${c.timestamp} saniyesine sarıldı.`, "info");
+          showToast("Videoda {time} saniyesine sarıldı.", "info", { time: c.timestamp });
         });
       }
       cuesContent.appendChild(card);
@@ -4798,7 +4935,7 @@ async function openConceptKnowledgeGraph() {
 
   if (nodeCountEl) nodeCountEl.innerText = graphData.nodes.length;
   if (edgeCountEl) edgeCountEl.innerText = graphData.edges.length;
-  if (modalTitleEl && graphData.title) modalTitleEl.innerText = `${graphData.title} • Kavram Ağı`;
+  if (modalTitleEl && graphData.title) setUiText(modalTitleEl, "{title} • Kavram Ağı", { title: graphData.title });
 
   // Init Engine
   initConceptGraphEngine(graphData);
@@ -5352,7 +5489,7 @@ function selectConceptGraphNode(node) {
       occurrences.forEach((occ) => {
         const card = document.createElement("div");
         card.className = "inspector-timestamp-card";
-        card.title = `Videoda ${occ.timestamp} anına git`;
+        setUiBinding(card, "title", "Videoda {time} anına git", { time: occ.timestamp });
         card.innerHTML = `
           <span class="inspector-time-badge">
             <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
@@ -5362,7 +5499,7 @@ function selectConceptGraphNode(node) {
         `;
         card.addEventListener("click", () => {
           seekPlayerTo(Number(occ.start_s));
-          showToast(`Videoda ${occ.timestamp} konumuna sarıldı: ${node.label}`, "info");
+          showToast("Videoda {time} konumuna sarıldı: {label}", "info", { time: occ.timestamp, label: node.label });
         });
         timesList.appendChild(card);
       });
@@ -5433,7 +5570,7 @@ function updateDrawerConceptGraph(result) {
   const graph = activeConceptGraphData || generateClientSideConceptGraph(result);
   const nodes = graph.nodes || [];
 
-  if (badge) badge.innerText = `${nodes.length} Kavram • ${graph.edges?.length || 0} Bağ`;
+  if (badge) setUiText(badge, "{concepts} Kavram • {links} Bağ", { concepts: nodes.length, links: graph.edges?.length || 0 });
 
   container.innerHTML = "";
   nodes.forEach((node) => {
@@ -5480,7 +5617,7 @@ function updateDrawerConceptGraph(result) {
         const sec = Number(pill.dataset.sec);
         if (!isNaN(sec)) {
           seekPlayerTo(sec);
-          showToast(`Videoda ${pill.innerText.trim()} konumuna sarıldı: ${node.label}`, "info");
+          showToast("Videoda {time} konumuna sarıldı: {label}", "info", { time: pill.innerText.trim(), label: node.label });
         }
       });
     });
@@ -5624,7 +5761,7 @@ function setupConceptKnowledgeGraph() {
     btnPhysics.addEventListener("click", () => {
       conceptGraphState.physicsActive = !conceptGraphState.physicsActive;
       if (statusEl) {
-        statusEl.innerText = conceptGraphState.physicsActive ? "Fiziği Durdur" : "Fiziği Başlat";
+        setUiText(statusEl, conceptGraphState.physicsActive ? "Fiziği Durdur" : "Fiziği Başlat");
       }
       if (conceptGraphState.physicsActive) {
         startConceptGraphAnimation();
@@ -5725,10 +5862,10 @@ function setupSocraticTutor() {
         container.innerHTML = `
           <div class="socratic-msg msg-assistant">
             <div class="socratic-bubble">
-              <p>👋 Sohbet temizlendi. Ders videosunda aklına takılan herhangi bir kavramı veya formülü sorabilirsin.</p>
+              <p>${uiHtml("👋 Sohbet temizlendi. Ders videosunda aklına takılan herhangi bir kavramı veya formülü sorabilirsin.")}</p>
               <div class="socratic-suggested-row">
-                <button type="button" class="socratic-chip" data-prompt="Bu formülü anlamadım, mantığını açıklar mısın?">💡 Bu formülü anlamadım</button>
-                <button type="button" class="socratic-chip" data-prompt="Neden maliyet sapması negatif çıktı?">❓ Neden negatif çıktı?</button>
+                <button type="button" class="socratic-chip" data-ui-prompt data-prompt="Bu formülü anlamadım, mantığını açıklar mısın?">${uiHtml("💡 Bu formülü anlamadım")}</button>
+                <button type="button" class="socratic-chip" data-ui-prompt data-prompt="Neden maliyet sapması negatif çıktı?">${uiHtml("❓ Neden negatif çıktı?")}</button>
               </div>
             </div>
           </div>
@@ -5845,7 +5982,7 @@ function bindSocraticChipEvents(parentEl) {
       const prompt = chip.dataset.prompt;
       if (prompt) {
         switchToSocraticDrawer();
-        sendSocraticMessage(prompt);
+        sendSocraticMessage(chip.hasAttribute("data-ui-prompt") ? uiText(prompt) : prompt);
       }
     });
   });
@@ -5874,7 +6011,7 @@ async function sendSocraticMessage(userText) {
   typingEl.innerHTML = `
     <div class="socratic-bubble">
       <span class="socratic-pulse-dot" style="display:inline-block; margin-right:6px;"></span>
-      <span>Sokratik çalışma arkadaşın düşünüyor...</span>
+      ${uiHtml("Sokratik çalışma arkadaşın düşünüyor...")}
     </div>
   `;
   container.appendChild(typingEl);
@@ -5978,7 +6115,7 @@ async function sendSocraticMessage(userText) {
       const sec = Number(pill.dataset.sec);
       if (!isNaN(sec)) {
         seekPlayerTo(sec);
-        showToast(`Videoda ${pill.innerText.trim()} anına sarıldı.`, "info");
+        showToast("Videoda {time} anına sarıldı.", "info", { time: pill.innerText.trim() });
       }
     });
   });
@@ -6098,7 +6235,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTermsFilter();
   setupExports();
   setupSubtabs();
-  setupDemoChips();
+  setupLessonLibrary();
   setupLearnerProfileModal();
   setupPracticeExam();
   setupEyeTracker();
@@ -6113,6 +6250,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const ytInput = document.getElementById("ytUrlInput");
   if (ytInput) {
+    ytInput.addEventListener("input", () => {
+      youtubeInspection?.abort();
+      document.getElementById("videoPreviewCard").classList.add("hidden");
+    });
     ytInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -6131,7 +6272,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const btnFetch = document.getElementById("btnFetchMeta");
   if (btnFetch) {
-    btnFetch.addEventListener("click", inspectYouTubeUrl);
+    btnFetch.addEventListener("click", () => inspectYouTubeUrl());
   }
   document.getElementById("btnRunPipeline").addEventListener("click", runPipeline);
 
@@ -6181,12 +6322,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (iconEl && THEME_ICONS[theme.id]) {
       iconEl.innerHTML = THEME_ICONS[theme.id];
     }
-    if (labelEl) labelEl.textContent = theme.name;
+    setUiText(labelEl, theme.name);
 
     // Update active highlight in dropdown
     document.querySelectorAll(".theme-menu-item").forEach(item => {
       const isMatch = item.getAttribute("data-theme-id") === theme.id;
       item.classList.toggle("active", isMatch);
+      item.setAttribute("aria-pressed", String(isMatch));
     });
 
     try {
@@ -6194,8 +6336,13 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) {}
 
     if (notify && typeof showToast === "function") {
-      showToast(`Tema: ${theme.name}`, "info");
+      showToast("Tema: {theme}", "info", { theme: uiText(theme.name) });
     }
+  }
+
+  function setThemePickerOpen(open) {
+    wrapper.classList.toggle("open", open);
+    btnToggle.setAttribute("aria-expanded", String(open));
   }
 
   function cycleTheme() {
@@ -6204,7 +6351,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (idx === -1) idx = 0;
     const nextTheme = THEMES[(idx + 1) % THEMES.length];
     applyTheme(nextTheme.id, true);
-    if (wrapper) wrapper.classList.remove("open");
+    setThemePickerOpen(false);
   }
 
   // Determine initial theme: localStorage > default "light"
@@ -6221,7 +6368,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (btnToggle) {
     btnToggle.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (wrapper) wrapper.classList.toggle("open");
+      setThemePickerOpen(!wrapper.classList.contains("open"));
     });
   }
 
@@ -6232,7 +6379,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const themeId = this.getAttribute("data-theme-id");
       if (themeId) {
         applyTheme(themeId, true);
-        if (wrapper) wrapper.classList.remove("open");
+        setThemePickerOpen(false);
+        btnToggle.focus();
       }
     });
   });
@@ -6240,19 +6388,20 @@ document.addEventListener("DOMContentLoaded", () => {
   // Close dropdown on outside click
   document.addEventListener("click", (e) => {
     if (wrapper && !wrapper.contains(e.target)) {
-      wrapper.classList.remove("open");
+      setThemePickerOpen(false);
     }
   });
 
   // Keyboard shortcut: L (cycles through themes)
   document.addEventListener("keydown", function(e) {
-    if (e.key === "l" || e.key === "L") {
+    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && (e.key === "l" || e.key === "L")) {
       var tag = (e.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
       e.preventDefault();
       cycleTheme();
-    } else if (e.key === "Escape") {
-      if (wrapper) wrapper.classList.remove("open");
+    } else if (e.key === "Escape" && wrapper.classList.contains("open")) {
+      if (wrapper.contains(document.activeElement)) btnToggle.focus();
+      setThemePickerOpen(false);
     }
   });
 })();

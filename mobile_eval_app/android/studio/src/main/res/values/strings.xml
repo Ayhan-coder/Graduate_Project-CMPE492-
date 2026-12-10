@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EduTerm AI</string>
+    <string name="connection_title">Studio connection unavailable</string>
+    <string name="connection_detail">Start the EduTerm server on your computer and reconnect the emulator.</string>
+    <string name="retry">Try again</string>
+    <string name="retry_wifi">Retry Wi-Fi</string>
+    <string name="connect_usb">Connect via USB or emulator</string>
+    <string name="pairing_title">Connect to EduTerm</string>
+    <string name="pairing_code">Pairing code</string>
+    <string name="pairing_connect">Pair and connect</string>
+    <string name="pairing_code_required">Enter the code from your computer.</string>
+    <string name="pairing_required">Enter your computer’s pairing code to connect to EduTerm.</string>
+    <string name="pairing_invalid">The pairing code is incorrect. Check the code on your computer.</string>
+    <string name="pairing_network_error">Use the same Wi-Fi on both devices and check that the desktop connection is running.</string>
+    <string name="pairing_tls_error">The computer’s certificate could not be verified.</string>
+    <string name="desktop_unavailable">The phone reached your computer. Start the EduTerm server and try again.</string>
+    <string name="downloading">Download started</string>
+    <string name="download_saved">File saved</string>
+    <string name="download_failed">The file could not be saved</string>
+</resources>

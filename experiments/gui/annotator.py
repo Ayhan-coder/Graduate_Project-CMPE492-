@@ -64,9 +64,45 @@ def calculate_atesman_score(text: str) -> float:
 
 
 def load_all_clips() -> list[dict]:
-    """Load clips from manifest_30plus.jsonl and data_inventory.json."""
+    """Load clips from gold manifest.jsonl, manifest_30plus.jsonl, and data_inventory.json."""
     clips = []
     seen_ids = set()
+
+    # 0. Highest priority: human-verified / dual-model audited gold transcripts (manifest.jsonl + data/gold/*.txt)
+    gold_manifest = DATA_DIR / "manifest.jsonl"
+    gold_dir = DATA_DIR / "gold"
+    gold_text_by_id: dict[str, str] = {}
+    if gold_manifest.exists():
+        with open(gold_manifest, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.strip():
+                    item = json.loads(line)
+                    cid = item.get("id")
+                    if not cid:
+                        continue
+                    text = str(item.get("reference") or "").strip()
+                    ref_file = item.get("reference_file")
+                    if ref_file:
+                        candidate_path = ROOT_DIR / "experiments" / ref_file
+                        if candidate_path.exists():
+                            text = candidate_path.read_text(encoding="utf-8", errors="replace").strip()
+                    elif (gold_dir / f"{cid}.txt").exists():
+                        text = (gold_dir / f"{cid}.txt").read_text(encoding="utf-8", errors="replace").strip()
+                    if text:
+                        gold_text_by_id[cid] = text
+                    if cid not in seen_ids:
+                        seen_ids.add(cid)
+                        clips.append({
+                            "id": cid,
+                            "alt_id": cid,
+                            "lang": item.get("lang", "tr"),
+                            "title": item.get("title", cid),
+                            "domain": item.get("domain", "Gold ASR"),
+                            "channel": item.get("channel", ""),
+                            "duration_s": item.get("duration_s", 0),
+                            "transcript": text,
+                            "gold_how": item.get("gold_how", "gold"),
+                        })
 
     # 1. From manifest_30plus.jsonl
     if MANIFEST_FILE.exists():

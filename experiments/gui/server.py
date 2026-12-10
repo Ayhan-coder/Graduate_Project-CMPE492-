@@ -23,6 +23,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from collections.abc import Callable, Iterator
 from typing import Optional
 
 logger = logging.getLogger("eduterm.gui")
@@ -32,6 +33,8 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from evren_llm import is_evren_model
+from run_llm import clear_llm_cache
 
 from gui.exam import (
     ATTENTION_MILESTONES,
@@ -72,6 +75,7 @@ from gui.pipeline import (
     find_all_term_occurrences,
     get_or_load_whisper,
     get_youtube_info,
+    has_cached_terminology_model,
     preload_models,
     transcribe_audio,
 )
@@ -228,8 +232,8 @@ def _temp_cleaner_daemon():
             logger.warning("Background temp cleaner encountered error: %s", e)
 
 
-# Startup sweep of TEMP_DIR: purge any leftover temporary files from prior runs
-cleanup_temp_dir(max_age_s=0.0)
+# Preserve recent media across a restart and use the same expiry window as the cleaner.
+cleanup_temp_dir(max_age_s=JOB_TTL_S)
 
 # Start background periodic cleaner thread (daemon)
 _cleaner_thread = threading.Thread(target=_temp_cleaner_daemon, daemon=True, name="EduTermTempCleaner")
@@ -556,6 +560,93 @@ def align_terms_with_segments(terms: list[dict], segments: list[dict]) -> list[d
     return terms
 
 
+def _terminology_model_candidates(requested_model: str) -> Iterator[str]:
+    yield requested_model
+
+    advertised = [model for model in get_models()["llm_models"] if model["id"] != requested_model]
+    for model in sorted(advertised, key=lambda model: not model["default"]):
+        model_id = model["id"]
+        if not is_evren_model(model_id) and has_cached_terminology_model(model_id):
+            yield model_id
+
+    # A local selection must not send the transcript to a cloud service.
+    if is_evren_model(requested_model):
+        yield from (model["id"] for model in advertised if is_evren_model(model["id"]))
+
+
+def _extract_terms_with_fallback(
+    job_id: str,
+    transcript: str,
+    lang: str,
+    requested_model: str,
+    learner_context: str,
+    is_cancelled: Callable[[], bool],
+) -> dict:
+    attempted_models = []
+    started = time.perf_counter()
+
+    def check_cancelled():
+        if is_cancelled():
+            raise JobCancelledError("Terminology extraction cancelled.")
+
+    def report_progress(message):
+        check_cancelled()
+        _push_event(job_id, "log", {"message": message})
+
+    for model_id in _terminology_model_candidates(requested_model):
+        check_cancelled()
+        previous_model = attempted_models[-1] if attempted_models else None
+        attempted_models.append(model_id)
+        message = (
+            f"Terminology extraction failed with {previous_model}. Trying {model_id}..."
+            if previous_model else f"Extracting domain terminology ({model_id})..."
+        )
+        _push_event(job_id, "step", {
+            "step": "llm", "message": message, "model": model_id, "previous_model": previous_model,
+        })
+        try:
+            result = extract_terms(
+                transcript,
+                lang=lang,
+                model_id=model_id,
+                progress_cb=report_progress,
+                is_cancelled=is_cancelled,
+                learner_context=learner_context or None,
+            )
+        except JobCancelledError:
+            raise
+        except Exception:
+            check_cancelled()
+            logger.warning("Terminology model %s failed for job %s.", model_id, job_id, exc_info=True)
+        else:
+            check_cancelled()
+            return {
+                **result,
+                "requested_model": requested_model,
+                "attempted_models": attempted_models,
+                "status": "completed",
+            }
+
+        if not is_evren_model(model_id):
+            try:
+                clear_llm_cache()
+            except Exception:
+                logger.warning("Could not clear the failed terminology model from cache.", exc_info=True)
+
+    check_cancelled()
+    return {
+        "status": "unavailable",
+        "terms": [],
+        "n_terms": 0,
+        "latency_s": round(time.perf_counter() - started, 2),
+        "raw": "",
+        "model": None,
+        "lang": lang,
+        "requested_model": requested_model,
+        "attempted_models": attempted_models,
+    }
+
+
 def _run_pipeline_job(
     job_id: str,
     audio_wav: Path,
@@ -613,31 +704,20 @@ def _run_pipeline_job(
             if not transcript_text:
                 _push_event(job_id, "step", {"step": "llm", "message": "Transcript is empty. Skipping LLM terminology extraction."})
                 _push_event(job_id, "log", {"message": "No spoken text detected in audio; skipping LLM extraction."})
-                detected_lang = lang if lang in ("tr", "en") else "en"
+                detected_lang = asr_res.get("lang") or (lang if lang in ("tr", "en") else "en")
                 llm_res = {
                     "terms": [],
                     "n_terms": 0,
                     "latency_s": 0.0,
                     "raw_output": "",
                     "model_id": llm_model,
+                    "model": None,
+                    "status": "skipped",
+                    "requested_model": llm_model,
+                    "attempted_models": [],
                 }
-                _push_event(
-                    job_id,
-                    "llm_done",
-                    {
-                        "n_terms": 0,
-                        "latency_s": 0.0,
-                    },
-                )
             else:
-                _push_event(job_id, "step", {"step": "llm", "message": f"Extracting domain terminology ({llm_model})..."})
-
-                def llm_cb(msg: str):
-                    if is_cancelled():
-                        raise JobCancelledError("LLM extraction cancelled.")
-                    _push_event(job_id, "log", {"message": msg})
-
-                detected_lang = lang if lang in ("tr", "en") else detect_lang(asr_res["text"])
+                detected_lang = asr_res.get("lang") or (lang if lang in ("tr", "en") else detect_lang(transcript_text))
                 profile = load_profile()
                 learner_context = build_learner_prompt_block(profile)
                 if learner_context:
@@ -646,13 +726,8 @@ def _run_pipeline_job(
                         "log",
                         {"message": "Applying saved practice-exam history as learner weight on terminology analysis."},
                     )
-                llm_res = extract_terms(
-                    asr_res["text"],
-                    lang=detected_lang,
-                    model_id=llm_model,
-                    progress_cb=llm_cb,
-                    is_cancelled=is_cancelled,
-                    learner_context=learner_context or None,
+                llm_res = _extract_terms_with_fallback(
+                    job_id, transcript_text, detected_lang, llm_model, learner_context, is_cancelled,
                 )
 
                 if is_cancelled():
@@ -661,14 +736,12 @@ def _run_pipeline_job(
                 # Align extracted terms to timestamped transcript segments
                 align_terms_with_segments(llm_res.get("terms", []), asr_res.get("segments", []))
 
-                _push_event(
-                    job_id,
-                    "llm_done",
-                    {
-                        "n_terms": llm_res["n_terms"],
-                        "latency_s": llm_res["latency_s"],
-                    },
-                )
+            _push_event(job_id, "llm_done", {
+                "n_terms": llm_res["n_terms"],
+                "latency_s": llm_res["latency_s"],
+                "model": llm_res["model"],
+                "status": llm_res["status"],
+            })
 
             profile = load_profile()
             annotate_terms(llm_res.get("terms", []), profile)
@@ -1178,7 +1251,7 @@ def export_csv(job_id: str):
     meta = res.get("video_meta") or {}
     video_id = meta.get("id") or "custom"
     asr_tag = res["asr"]["model"]
-    llm_tag = res["llm"]["model"]
+    llm_tag = res["llm"].get("model") or ""
     tag = f"{asr_tag}|{llm_tag}"
 
     output = io.StringIO()
@@ -1409,23 +1482,23 @@ def reset_learner_profile():
 @app.post("/api/helper-slide")
 def get_helper_slide(req: HelperSlideRequest):
     """Generate an instant summary helper slide based on the lecture section just listened to."""
-    job = JOBS.get(req.job_id)
+    use_deep_llm = req.generate_deep_slide or req.llm_analogy
+    base_id = req.job_id.removeprefix("preview_")
+    job = next(
+        (entry for key in (req.job_id, base_id, f"preview_{base_id}")
+         if (entry := JOBS.get(key)) and entry.get("result")),
+        None,
+    )
+    if job is None and use_deep_llm:
+        raise HTTPException(status_code=404, detail="Lecture result not found")
+
     if not job or not job.get("result"):
-        cand_id = f"preview_{req.job_id}" if not req.job_id.startswith("preview_") else req.job_id
-        if cand_id in JOBS and JOBS[cand_id].get("result"):
-            job = JOBS[cand_id]
-        else:
-            try:
-                payload = fetch_instant_transcript(req.job_id)
-                JOBS[payload["job_id"]] = {"result": payload, "status": "completed"}
-                job = JOBS[payload["job_id"]]
-            except Exception:
-                pass
-    if not job or not job.get("result"):
-        for j in reversed(list(JOBS.values())):
-            if j.get("result"):
-                job = j
-                break
+        try:
+            payload = fetch_instant_transcript(base_id)
+            JOBS[payload["job_id"]] = {"result": payload, "status": "completed"}
+            job = JOBS[payload["job_id"]]
+        except Exception:
+            pass
     if not job or not job.get("result"):
         raise HTTPException(status_code=404, detail="Job or lecture result not found")
     res = job["result"]
@@ -1443,7 +1516,9 @@ def get_helper_slide(req: HelperSlideRequest):
         if s.get("start") is not None and s.get("end") is not None
         and float(s["end"]) >= window_start and float(s["start"]) <= window_end
     ]
-    recent_text = " ".join(s.get("text", "").strip() for s in recent_segments) if recent_segments else asr.get("text", "")[:350]
+    recent_text = " ".join(s.get("text", "").strip() for s in recent_segments).strip()
+    if not recent_text:
+        recent_text = (asr.get("text") or "")[:2500]
 
     recent_lower = recent_text.lower()
     active_terms = []
@@ -1452,8 +1527,9 @@ def get_helper_slide(req: HelperSlideRequest):
         if not t_name:
             continue
         in_window = False
-        if term_obj.get("start") is not None:
-            ts = float(term_obj["start"])
+        start_s = term_obj.get("start_s", term_obj.get("start"))
+        if start_s is not None:
+            ts = float(start_s)
             if window_start <= ts <= window_end:
                 in_window = True
         if in_window or (t_name.lower() in recent_lower):
@@ -1471,14 +1547,11 @@ def get_helper_slide(req: HelperSlideRequest):
         core_summary = recent_text[:200]
 
     # Build structured presentation slide specification (with Mermaid diagram & cards)
-    llm_model_name = res.get("llm", {}).get("model", "Qwen/Qwen3.5-4B")
-    use_deep_llm = bool(req.generate_deep_slide or req.llm_analogy)
     slide_spec = build_slide_specification(
         topic=topic_title,
         recent_text=recent_text,
         active_terms=active_terms,
         lang=lang,
-        model_id=llm_model_name,
         use_llm=use_deep_llm,
     )
 

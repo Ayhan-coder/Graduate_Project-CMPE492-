@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="tr" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,11 +24,11 @@
   <style>
     /* Critical anti-FOUC & immediate modal concealment */
     html, body {
-      background: #f8fafc !important;
+      background: #f5f6fa !important;
       color: #0f172a;
     }
     html[data-theme="light"], html[data-theme="light"] body {
-      background: #f8fafc !important;
+      background: #f5f6fa !important;
       color: #0f172a;
     }
     html[data-theme="dark"], html[data-theme="dark"] body {
@@ -120,52 +120,87 @@
       grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
     }
   </style>
-  <link rel="stylesheet" href="/static/style.css?v=3.5">
+  <link rel="stylesheet" href="/static/style.css?v=3.9">
+  <link rel="stylesheet" href="/static/studio.css?v=2">
 </head>
 <body>
   <div class="app-container">
-    <!-- Navbar / Header -->
-    <header class="top-nav">
-      <div class="nav-brand-cluster">
-        <button type="button" class="sidebar-toggle-btn" id="btnToggleLeftSidebar" title="Medya & Model Panelini Aç/Kapat (Kısayol: M)">
+    <header class="studio-header">
+      <div class="studio-masthead">
+        <div class="brand-group">
+          <span class="logo-badge" aria-hidden="true">
+            <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6c-2.2-1.8-5-2.2-9-1v13c4-1.2 6.8-.8 9 1 2.2-1.8 5-2.2 9-1V5c-4-1.2-6.8-.8-9 1Zm0 0v13"/>
+            </svg>
+          </span>
+          <div>
+            <span class="brand-title">EduTerm <span>AI</span></span>
+            <p class="brand-subtitle">Öğrenme stüdyosu</p>
+          </div>
+        </div>
+        <div class="studio-utilities" id="systemPills">
+          <div class="pill pill-gpu" id="pillGpu">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="gpuText">Donanım</span>
+          </div>
+          <button type="button" class="pill studio-language-toggle" id="btnToggleLanguage" aria-label="English interface / İngilizce arayüz" aria-pressed="false">
+            <span lang="tr" aria-hidden="true">TR</span><span aria-hidden="true">/</span><span lang="en" aria-hidden="true">ENG</span>
+          </button>
+          <div class="theme-picker-wrapper" id="themePickerWrapper">
+            <button type="button" class="pill pill-theme-toggle" id="btnToggleTheme" title="Tema Seç (L)" aria-label="Tema seç" aria-controls="themeDropdownMenu" aria-expanded="false">
+              <span class="theme-toggle-icon" id="themeToggleIcon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+              <span id="themeToggleLabel">Light</span>
+              <span class="theme-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="theme-dropdown-menu" id="themeDropdownMenu" role="group" aria-label="Tema seçimi">
+              <div class="theme-menu-header">Tema seçimi</div>
+              <div class="theme-menu-items">
+                <button type="button" class="theme-menu-item active" data-theme-id="light" aria-pressed="true">
+                  <span class="theme-item-name">Light</span><span class="theme-swatch swatch-light"></span>
+                </button>
+                <button type="button" class="theme-menu-item" data-theme-id="dark" aria-pressed="false">
+                  <span class="theme-item-name">Midnight Dark</span><span class="theme-swatch swatch-dark"></span>
+                </button>
+                <button type="button" class="theme-menu-item" data-theme-id="nordic" aria-pressed="false">
+                  <span class="theme-item-name">Nordic Frost</span><span class="theme-swatch swatch-nordic"></span>
+                </button>
+                <button type="button" class="theme-menu-item" data-theme-id="emerald" aria-pressed="false">
+                  <span class="theme-item-name">Emerald Zen</span><span class="theme-swatch swatch-emerald"></span>
+                </button>
+                <button type="button" class="theme-menu-item" data-theme-id="sunset" aria-pressed="false">
+                  <span class="theme-item-name">Cyber Sunset</span><span class="theme-swatch swatch-sunset"></span>
+                </button>
+                <button type="button" class="theme-menu-item" data-theme-id="sepia" aria-pressed="false">
+                  <span class="theme-item-name">Sepia Scholar</span><span class="theme-swatch swatch-sepia"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <nav class="studio-toolbar" aria-label="Çalışma alanı araçları">
+        <button type="button" class="sidebar-toggle-btn" id="btnToggleLeftSidebar" title="Medya & Model Panelini Aç/Kapat (M)" aria-controls="leftSidebar" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" y1="12" x2="21" y2="12"></line>
             <line x1="3" y1="6" x2="21" y2="6"></line>
             <line x1="3" y1="18" x2="21" y2="18"></line>
           </svg>
           <span class="btn-text">Medya & Model</span>
-          <span class="nav-kbd">M</span>
+          <kbd class="nav-kbd" aria-hidden="true">M</kbd>
         </button>
-
-        <div class="brand-group">
-          <div class="logo-badge" title="EduTerm AI">
-            <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"></path>
-              <path d="M22 10v6"></path>
-              <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path>
-            </svg>
-          </div>
-          <div>
-            <h1 class="brand-title">EduTerm <span class="gradient-text">AI</span></h1>
-            <p class="brand-subtitle">Cross-Layer Speech-to-Terminology Studio</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="system-pills" id="systemPills">
-        <button type="button" class="pill pill-transcript-toggle" id="btnToggleRightSidebar" title="İnteraktif Transkript Panelini Aç/Kapat (Kısayol: T)">
+        <button type="button" class="pill pill-transcript-toggle" id="btnToggleRightSidebar" title="İnteraktif Transkript Panelini Aç/Kapat (T)" aria-controls="rightSidebar" aria-expanded="false">
           <span class="transcript-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
           <span>Transkript</span>
           <span class="pill-counter" id="headerTranscriptBadge">0</span>
-          <span class="nav-kbd">T</span>
+          <kbd class="nav-kbd" aria-hidden="true">T</kbd>
         </button>
         <button type="button" class="pill pill-eyetracker" id="btnToggleEyeTrackerPill" title="Eye Tracker & Attention Monitor Status">
           <span class="eyetracker-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
-          <span id="eyeTrackerPillBadge">Eye Tracker: Off</span>
+          <span id="eyeTrackerPillBadge">Göz takibi kapalı</span>
         </button>
         <button type="button" class="pill pill-learner" id="btnOpenLearnerProfile" title="View student background and mastery tracking">
           <span class="learner-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg></span>
-          <span id="learnerProfileBadge">Student Profile</span>
+          <span id="learnerProfileBadge">Öğrenci profili</span>
         </button>
         <button type="button" class="pill pill-manimator" id="btnNavManimator" title="Manimator Studio: Takıldığın Konuya Özel 60s Video Üret (Qwen 3.5 + Manim)">
           <span class="manimator-icon"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="20" height="20" x="2" y="2" rx="2.18"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></svg></span>
@@ -178,94 +213,25 @@
         <button type="button" class="pill pill-graph" id="btnNavConceptGraph" title="İnteraktif Kavram Ağı & Bilgi Grafiği (Ausubel Modeli) (Kısayol: G)">
           <span class="graph-icon"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
           <span>Kavram Ağı</span>
-          <span class="nav-kbd">G</span>
+          <kbd class="nav-kbd" aria-hidden="true">G</kbd>
         </button>
         <button type="button" class="pill pill-socratic" id="btnNavSocratic" title="Sokratik Yapay Zekâ Çalışma Arkadaşı (Vanzo et al., ACL 2025) (Kısayol: S)">
           <span class="socratic-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="13" y2="13"/></svg></span>
           <span>Hocaya Sor</span>
-          <span class="nav-kbd">S</span>
+          <kbd class="nav-kbd" aria-hidden="true">S</kbd>
         </button>
-        <a href="/poster" target="_blank" class="pill pill-poster" id="btnOpenPoster" title="Bitirme Projesi A3 Poster Sunumunu Aç (A3 Vektörel PDF / Yazdır)">
+        <a href="/poster" target="_blank" rel="noopener" class="pill pill-poster" id="btnOpenPoster" title="A3 posteri yeni sekmede aç (P)">
           <span class="poster-icon"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>
           <span>A3 Poster</span>
-          <span class="nav-kbd">P</span>
+          <kbd class="nav-kbd" aria-hidden="true">P</kbd>
         </a>
-        <div class="pill pill-gpu" id="pillGpu">
-          <span class="status-dot online"></span>
-          <span id="gpuText">Detecting Hardware...</span>
-        </div>
-        <div class="pill pill-mode">
-          <span class="pill-tag">B1 LEVEL</span>
-          <span>CEFR Explanations</span>
-        </div>
-        <div class="theme-picker-wrapper" id="themePickerWrapper">
-          <button type="button" class="pill pill-theme-toggle" id="btnToggleTheme" title="Tema Seç veya Değiştir (Kısayol: L / Tıkla)">
-            <span class="theme-toggle-icon" id="themeToggleIcon"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
-            <span id="themeToggleLabel">Light</span>
-            <span class="theme-caret">▾</span>
-            <span class="nav-kbd">L</span>
-          </button>
-          <div class="theme-dropdown-menu" id="themeDropdownMenu" role="menu" aria-label="Tema Seçimi">
-            <div class="theme-menu-header"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24"/></svg> Tema Seçimi</div>
-            <div class="theme-menu-items">
-              <button type="button" class="theme-menu-item active" data-theme-id="light">
-                <span class="theme-item-icon"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
-                <div class="theme-item-meta">
-                  <span class="theme-item-name">Light</span>
-                  <span class="theme-item-desc">Açık Akademik (Varsayılan)</span>
-                </div>
-                <span class="theme-swatch swatch-light"></span>
-              </button>
-              <button type="button" class="theme-menu-item" data-theme-id="dark">
-                <span class="theme-item-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
-                <div class="theme-item-meta">
-                  <span class="theme-item-name">Midnight Dark</span>
-                  <span class="theme-item-desc">Derin Obsidiyen Gece</span>
-                </div>
-                <span class="theme-swatch swatch-dark"></span>
-              </button>
-              <button type="button" class="theme-menu-item" data-theme-id="nordic">
-                <span class="theme-item-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m10 20-1.25-2.5L6 18M10 4 8.75 6.5 6 6M14 20l1.25-2.5L18 18M14 4l1.25 2.5L18 6M2 12h20M12 2v20"/></svg></span>
-                <div class="theme-item-meta">
-                  <span class="theme-item-name">Nordic Frost</span>
-                  <span class="theme-item-desc">Buzul Mavisi & Kutup</span>
-                </div>
-                <span class="theme-swatch swatch-nordic"></span>
-              </button>
-              <button type="button" class="theme-menu-item" data-theme-id="emerald">
-                <span class="theme-item-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 4 13C4 7 11 3 20 3c0 9-4 16-9 17ZM8 12c4 0 8-4 8-8"/></svg></span>
-                <div class="theme-item-meta">
-                  <span class="theme-item-name">Emerald Zen</span>
-                  <span class="theme-item-desc">Zümrüt Ormanı & Odak</span>
-                </div>
-                <span class="theme-swatch swatch-emerald"></span>
-              </button>
-              <button type="button" class="theme-menu-item" data-theme-id="sunset">
-                <span class="theme-item-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 10V2M2 18h20M20 18a8 8 0 0 0-16 0M22 22H2M8 6l4-4 4 4"/></svg></span>
-                <div class="theme-item-meta">
-                  <span class="theme-item-name">Cyber Sunset</span>
-                  <span class="theme-item-desc">Neon Mercan & Alacakaranlık</span>
-                </div>
-                <span class="theme-swatch swatch-sunset"></span>
-              </button>
-              <button type="button" class="theme-menu-item" data-theme-id="sepia">
-                <span class="theme-item-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
-                <div class="theme-item-meta">
-                  <span class="theme-item-name">Sepia Scholar</span>
-                  <span class="theme-item-desc">Antik Kütüphane & Pergament</span>
-                </div>
-                <span class="theme-swatch swatch-sepia"></span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      </nav>
     </header>
 
     <!-- Main Workspace Studio (3-Zone Pro Layout) -->
-    <div class="studio-workspace left-open" id="studioWorkspace">
+    <div class="studio-workspace" id="studioWorkspace">
       <!-- Left Sidebar: Media Upload & Pipeline Configuration -->
-      <aside class="sidebar-drawer left-sidebar glass-card" id="leftSidebar" aria-label="Media & Pipeline Controls">
+      <aside class="sidebar-drawer left-sidebar glass-card" id="leftSidebar" aria-label="Media & Pipeline Controls" inert>
         <div class="sidebar-drawer-header">
           <div class="sidebar-drawer-title">
             <svg class="drawer-header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -282,13 +248,13 @@
 
         <div class="sidebar-drawer-body control-panel">
           <div class="tabs-header">
-            <button type="button" class="tab-btn active" id="tabYoutube" data-tab="youtube">
+            <button type="button" class="tab-btn active" id="tabYoutube" data-tab="youtube" aria-controls="youtubeTabContent" aria-pressed="true">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
               </svg>
               YouTube Video
             </button>
-            <button type="button" class="tab-btn" id="tabUpload" data-tab="upload">
+            <button type="button" class="tab-btn" id="tabUpload" data-tab="upload" aria-controls="uploadTabContent" aria-pressed="false">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="17 8 12 3 7 8"></polyline>
@@ -303,7 +269,7 @@
             <div class="form-group">
               <label for="ytUrlInput">YouTube Video URL</label>
               <div class="input-with-button">
-                <input type="text" id="ytUrlInput" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+                <input type="url" id="ytUrlInput" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
                 <button type="button" class="btn btn-secondary" id="btnFetchMeta">Inspect</button>
               </div>
               <p class="field-hint">Paste any educational lecture or video URL from YouTube.</p>
@@ -334,7 +300,7 @@
               </svg>
               <p class="upload-prompt">Drag & Drop audio/video file here</p>
               <span class="upload-or">or</span>
-              <label for="fileInput" class="btn btn-secondary btn-sm">Browse Files</label>
+              <button type="button" id="btnBrowseMedia" class="btn btn-secondary btn-sm">Browse Files</button>
               <input type="file" id="fileInput" accept="video/*,audio/*,.mp4,.webm,.mkv,.mov,.avi,.wav,.mp3,.m4a,.flac" class="hidden">
               <p class="upload-formats">MP4, WEBM, MKV, MOV, WAV, MP3 up to 500MB</p>
               <div class="file-chosen-banner hidden" id="fileChosenBanner">
@@ -386,7 +352,7 @@
               <div class="form-group">
                 <label for="selectLang">Audio Language</label>
                 <select id="selectLang" class="custom-select">
-                  <option value="auto" selected>Auto-Detect</option>
+                  <option value="auto" selected>Auto-Detect (TR / EN)</option>
                   <option value="tr">Turkish (tr)</option>
                   <option value="en">English (en)</option>
                 </select>
@@ -443,131 +409,104 @@
         </button>
 
         <section class="results-panel">
-          <!-- Empty Placeholder State / Modern Studio Launchpad -->
-          <div class="empty-state launchpad-container glass-card" id="emptyState">
-            <div class="launchpad-badge-row">
-              <span class="launchpad-pill">
-                <span class="sparkle-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg></span>
-                <span>EduTerm AI Studio • Cross-Layer Speech-to-Terminology</span>
-              </span>
-            </div>
-
-            <div class="launchpad-hero">
-              <div class="launchpad-icon-halo">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="halo-svg">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                </svg>
-              </div>
-              <h2 class="launchpad-title">Ders Videosunu Analiz Etmeye Başlayın</h2>
-              <p class="launchpad-desc">
-                Sol panelden dilediğiniz YouTube eğitim videosunu bağlayın veya yerel video/ses yükleyin.
-                GPU hızlandırmalı transkripsiyon, CEFR B1 düzeyinde terim çıkarma ve akıllı öğrenme asistanını tek tıkla başlatın.
-              </p>
-            </div>
-
-            <!-- Launchpad Quick Action Cards -->
-            <div class="launchpad-samples-section">
-              <div class="launchpad-section-header">
-                <span class="section-label"><svg class="ui-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Hızlı Başlangıç Ders Örnekleri (1-Tıkla İncele):</span>
-              </div>
-              <div class="launchpad-cards-grid">
-                <div class="demo-chip launchpad-card" data-url="https://www.youtube.com/watch?v=rz5JCvMlCMs">
-                  <div class="lpc-header">
-                    <span class="lpc-flag-badge tr">TR</span>
-                    <span class="lpc-tag tr">TR-1</span>
-                    <span class="lpc-duration">12:01</span>
-                  </div>
-                  <h4 class="lpc-title">Proje Yönetimi & Kontrol Sistemi</h4>
-                  <p class="lpc-subtitle">TR-1: Project Management • Anadolu Üniversitesi</p>
-                  <div class="lpc-footer">
-                    <span class="lpc-model">Whisper Turbo + Qwen 3.5</span>
-                    <span class="lpc-action">Yükle →</span>
-                  </div>
-                </div>
-
-                <div class="demo-chip launchpad-card" data-url="https://www.youtube.com/watch?v=yzsHZVU_Y7w">
-                  <div class="lpc-header">
-                    <span class="lpc-flag-badge tr">TR</span>
-                    <span class="lpc-tag tr">TR-2</span>
-                    <span class="lpc-duration">15:40</span>
-                  </div>
-                  <h4 class="lpc-title">Turizm Eğitimi & Müşteri İlişkileri</h4>
-                  <p class="lpc-subtitle">TR-2: Tourism Training • Anadolu Üniversitesi</p>
-                  <div class="lpc-footer">
-                    <span class="lpc-model">Whisper Turbo + Qwen 3.5</span>
-                    <span class="lpc-action">Yükle →</span>
-                  </div>
-                </div>
-
-                <div class="demo-chip launchpad-card" data-url="https://www.youtube.com/watch?v=BaH04m_fS1c">
-                  <div class="lpc-header">
-                    <span class="lpc-flag-badge en">EN</span>
-                    <span class="lpc-tag en">EN-1</span>
-                    <span class="lpc-duration">08:32</span>
-                  </div>
-                  <h4 class="lpc-title">Agile Methodologies & Scrum</h4>
-                  <p class="lpc-subtitle">EN-1: Agile Methodologies • Software Engineering</p>
-                  <div class="lpc-footer">
-                    <span class="lpc-model">Whisper Turbo + Qwen 3.5</span>
-                    <span class="lpc-action">Load →</span>
-                  </div>
-                </div>
-
-                <div class="demo-chip launchpad-card" data-url="https://www.youtube.com/watch?v=2IK3DFHRFfw">
-                  <div class="lpc-header">
-                    <span class="lpc-flag-badge en">EN</span>
-                    <span class="lpc-tag en">EN-3</span>
-                    <span class="lpc-duration">10:45</span>
-                  </div>
-                  <h4 class="lpc-title">Generative AI & LLM Architecture</h4>
-                  <p class="lpc-subtitle">EN-3: Generative AI • Deep Learning Architecture</p>
-                  <div class="lpc-footer">
-                    <span class="lpc-model">Whisper Turbo + Qwen 3.5</span>
-                    <span class="lpc-action">Load →</span>
-                  </div>
+          <div class="studio-home" id="emptyState">
+            <section class="studio-hero" aria-labelledby="studioHomeTitle">
+              <img class="studio-hero-art" src="/static/lesson-studio.webp" width="1120" height="747" alt="" fetchpriority="high">
+              <div class="studio-hero-content">
+                <p class="studio-hero-label"><span aria-hidden="true"></span> DERS ANALİZİ</p>
+                <h1 id="studioHomeTitle">Dersi dinle.<br><em>Kavramları keşfet.</em></h1>
+                <p>Bir video veya ses dosyasından etkileşimli transkript ve CEFR B1 düzeyinde terim açıklamaları oluştur.</p>
+                <div class="studio-hero-actions">
+                  <button type="button" class="studio-action studio-action-primary" id="btnOpenMediaFromEmpty" aria-controls="leftSidebar">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg>
+                    YouTube videosu ekle
+                  </button>
+                  <button type="button" class="studio-action studio-action-secondary" id="btnOpenUploadFromEmpty" aria-controls="leftSidebar">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg>
+                    Dosya yükle
+                  </button>
                 </div>
               </div>
-            </div>
+            </section>
 
-            <!-- Launchpad Core Features Highlights -->
-            <div class="launchpad-features-row">
-              <div class="lp-feature-pill">
-                <span class="lp-feat-icon"><svg class="ui-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
-                <div class="lp-feat-text">
-                  <strong>0.025 RTF Turbo Hız</strong>
-                  <small>Whisper Large-v3 Turbo ile GPU üzerinde anında transkripsiyon</small>
+            <section class="studio-library" aria-labelledby="studioLibraryTitle">
+              <div class="studio-library-heading">
+                <div>
+                  <h2 id="studioLibraryTitle">Örnek dersler</h2>
+                  <p>Hazır transkript ve terimleri görmek için bir ders seç.</p>
+                </div>
+                <div class="studio-filters" id="studioLessonFilters" role="group" aria-label="Ders dili">
+                  <button type="button" data-language="all" aria-pressed="true">Tümü</button>
+                  <button type="button" data-language="tr" aria-pressed="false">Türkçe</button>
+                  <button type="button" data-language="en" aria-pressed="false">İngilizce</button>
                 </div>
               </div>
-              <div class="lp-feature-pill">
-                <span class="lp-feat-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></svg></span>
-                <div class="lp-feat-text">
-                  <strong>CEFR B1 Adaptif Terimler</strong>
-                  <small>Öğrenci seviyesine duyarlı yalın kavram açıklamaları</small>
-                </div>
+              <p class="studio-sr-only" id="studioLessonCount" role="status"></p>
+              <div class="studio-lesson-grid" id="studioLessonGrid">
+                <button type="button" class="demo-chip studio-lesson" data-url="https://www.youtube.com/watch?v=rz5JCvMlCMs" data-language="tr">
+                  <span class="studio-lesson-art studio-lesson-project">
+                    <span class="studio-lesson-language">Türkçe</span>
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="9" y="11" width="30" height="28" rx="5"/><path d="M17 8v7m14-7v7M9 20h30m-22 9 4 4 9-9"/></svg>
+                    <span class="studio-lesson-duration">12:01</span>
+                  </span>
+                  <span class="studio-lesson-body">
+                    <span class="studio-lesson-title" lang="tr" data-lesson-content>Proje Yönetimi ve Kontrol</span>
+                    <span class="studio-lesson-source">Anadolu Üniversitesi</span>
+                    <span class="studio-lesson-play" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+                  </span>
+                </button>
+                <button type="button" class="demo-chip studio-lesson" data-url="https://www.youtube.com/watch?v=yzsHZVU_Y7w" data-language="tr">
+                  <span class="studio-lesson-art studio-lesson-tourism">
+                    <span class="studio-lesson-language">Türkçe</span>
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="m31 17-4 10-10 4 4-10 10-4Z"/></svg>
+                    <span class="studio-lesson-duration">11:17</span>
+                  </span>
+                  <span class="studio-lesson-body">
+                    <span class="studio-lesson-title" lang="tr" data-lesson-content>Turist Rehberleri için Turizm Eğitimi</span>
+                    <span class="studio-lesson-source">Forteliber</span>
+                    <span class="studio-lesson-play" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+                  </span>
+                </button>
+                <button type="button" class="demo-chip studio-lesson" data-url="https://www.youtube.com/watch?v=BaH04m_fS1c" data-language="en">
+                  <span class="studio-lesson-art studio-lesson-agile">
+                    <span class="studio-lesson-language">İngilizce</span>
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M11 23a13 13 0 0 1 22-9l4 4m0-8v8h-8M37 25a13 13 0 0 1-22 9l-4-4m0 8v-8h8"/></svg>
+                    <span class="studio-lesson-duration">13:17</span>
+                  </span>
+                  <span class="studio-lesson-body">
+                    <span class="studio-lesson-title" lang="en" data-lesson-content>Agile Methodologies &amp; Scrum</span>
+                    <span class="studio-lesson-source">Grow with Google</span>
+                    <span class="studio-lesson-play" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+                  </span>
+                </button>
+                <button type="button" class="demo-chip studio-lesson" data-url="https://www.youtube.com/watch?v=2IK3DFHRFfw" data-language="en">
+                  <span class="studio-lesson-art studio-lesson-ai">
+                    <span class="studio-lesson-language">İngilizce</span>
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="13" y="13" width="22" height="22" rx="5"/><path d="M19 7v6m10-6v6M19 35v6m10-6v6M7 19h6m-6 10h6m22-10h6m-6 10h6m-17-9v8m-4-4h8"/></svg>
+                    <span class="studio-lesson-duration">17:57</span>
+                  </span>
+                  <span class="studio-lesson-body">
+                    <span class="studio-lesson-title" lang="en" data-lesson-content>Generative AI in a Nutshell</span>
+                    <span class="studio-lesson-source">Henrik Kniberg</span>
+                    <span class="studio-lesson-play" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+                  </span>
+                </button>
               </div>
-              <div class="lp-feature-pill">
-                <span class="lp-feat-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
-                <div class="lp-feat-text">
-                  <strong>Göz Takibi & Akıllı Slayt</strong>
-                  <small>Dikkat dağınıklığında oto-duraklama ve Mermaid akış şeması</small>
-                </div>
+            </section>
+            <div class="studio-attention">
+              <span class="studio-attention-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              <div>
+                <h2>Göz takibini dene</h2>
+                <p>Örnek bir derste dikkat dağıldığında otomatik duraklatmayı test et.</p>
               </div>
-            </div>
-
-            <!-- Bottom Direct Controls -->
-            <div class="launchpad-actions">
-              <button type="button" class="btn btn-primary btn-glow" id="btnOpenMediaFromEmpty" title="Sol Medya Panelini Aç">
-                <svg class="ui-icon" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> Medya & Video Panelini Aç (M)
-              </button>
-              <button type="button" class="btn btn-secondary" id="btnLaunchPlayerDirect" title="Doğrudan oynatıcıyı aç ve Göz Takipçisini test et">
-                <svg class="ui-icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Oynatıcıyı Aç & Göz Takibini Başlat
+              <button type="button" class="studio-action" id="btnLaunchPlayerDirect">
+                Demoyu aç <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
             </div>
           </div>
 
           <!-- Active Results View -->
-          <div class="results-view hidden" id="resultsView">
+          <div class="results-view hidden" id="resultsView" tabindex="-1" role="region" aria-label="Lesson analysis">
             <!-- Player Card -->
             <div class="player-card glass-card">
               <div class="player-wrapper">
@@ -584,13 +523,13 @@
                   <audio id="audioPlayer" controls class="native-audio"></audio>
                 </div>
 
-                <!-- Distraction Auto-Pause Overlay -->
+                <!-- Distraction auto-pause notice -->
                 <div class="attention-pause-overlay hidden" id="attentionPauseOverlay">
                   <div class="attention-alert-card glass-card">
                     <div class="attention-icon-ring pulse-warning">
                       <span class="alert-emoji" id="attentionAlertEmoji"><svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
                     </div>
-                    <h3 class="attention-title" id="attentionAlertTitle">Dikkat Dağınıklığı Algılandı!</h3>
+                    <h3 class="attention-title" id="attentionAlertTitle" role="status">Dikkat Dağınıklığı Algılandı!</h3>
                     <p class="attention-desc" id="attentionPauseReason">Gözleriniz veya başınız ekrandan uzaklaştığı için video otomatik olarak duraklatıldı.</p>
                     <div class="attention-live-status">
                       <span class="live-dot yellow" id="attentionLiveDot"></span>
@@ -639,7 +578,7 @@
                     <span class="et-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
                     <span id="etToggleText">Göz Takibini Başlat</span>
                   </button>
-                  <button type="button" class="btn btn-sm btn-ghost btn-pip-toggle" id="btnTogglePip" title="Kamera HUD Penceresini Aç/Kapat">
+                  <button type="button" class="btn btn-sm btn-ghost btn-pip-toggle" id="btnTogglePip" aria-controls="eyeTrackerPipContainer" aria-expanded="false" title="Kamera HUD Penceresini Aç/Kapat">
                     <svg class="ui-icon" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> Kamera HUD
                   </button>
                   <button type="button" class="btn btn-sm btn-helper-slide" id="btnOpenHelperSlide" title="Bu konuyu anlamadım! Videoyu durdur ve yardımcı slaytı göster (Kısayol: H)">
@@ -734,6 +673,7 @@
                     <span class="diag-label">LLM Çıkarımı</span>
                   </div>
                   <span class="diag-val" id="diagLlmLat">0.0s</span>
+                  <span class="diag-model" id="diagLlmModel">—</span>
                 </div>
                 <div class="diag-item">
                   <div class="diag-header-mini">
@@ -842,7 +782,7 @@
       </main>
 
       <!-- Right Sidebar Drawer: Interactive Transcript -->
-      <aside class="sidebar-drawer right-sidebar glass-card" id="rightSidebar" aria-label="Interactive Transcript Drawer">
+      <aside class="sidebar-drawer right-sidebar glass-card" id="rightSidebar" aria-label="Interactive Transcript Drawer" inert>
         <div class="sidebar-drawer-header">
           <div class="sidebar-drawer-title">
             <span class="drawer-header-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg></span>
@@ -1216,7 +1156,7 @@
   </div>
 
   <!-- Helper Slide Modal: Instant concept slide when student is confused -->
-  <div class="modal-backdrop hidden" id="helperSlideModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden" id="helperSlideModal" role="dialog" aria-modal="true" aria-labelledby="slideMainTitle">
     <div class="modal-window helper-slide-window glass-card theme-aurora" id="slideWindowWrapper">
       <div class="slide-header">
         <div class="slide-badge-row">
@@ -1238,8 +1178,17 @@
       <div class="slide-presentation-stage" id="slidePresentationStage">
         <!-- Slide Title Banner -->
         <div class="slide-title-banner">
-          <h2 class="slide-main-title" id="slideMainTitle">Konu Başlığı</h2>
-          <p class="slide-sub-title" id="slideSubTitle">Videoda son dinlenen bölümün yapay zeka tarafından görselleştirilmiş özeti</p>
+          <div>
+            <h2 class="slide-main-title" id="slideMainTitle">Konu Başlığı</h2>
+            <p class="slide-sub-title" id="slideSubTitle">Dersin bu bölümünden kavramlar ve bağlantılar</p>
+          </div>
+          <div class="slide-generation">
+            <button type="button" class="btn btn-sm btn-deep-ai" id="btnDeepSlideAI" title="Ders bölümünü EVREN DeepSeek V4.1 Flash ile yeniden tasarla">
+              <svg class="ui-icon" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+              DeepSeek ile yeniden tasarla
+            </button>
+            <p class="slide-generation-status" id="slideGenerationStatus" role="status">Hazır slayt</p>
+          </div>
         </div>
 
         <!-- Slide View Mode Segmented Control Bar -->
@@ -1309,23 +1258,26 @@
               </div>
               <p class="slide-exam-tip-text" id="slideExamTipText"></p>
             </div>
+            <section class="slide-check-box hidden" id="slideCheckBox" aria-labelledby="slideCheckTitle">
+              <h4 id="slideCheckTitle">Kendini sına</h4>
+              <p id="slideCheckQuestion"></p>
+              <details id="slideCheckDetails">
+                <summary>Yanıtı göster</summary>
+                <p id="slideCheckAnswer"></p>
+              </details>
+            </section>
           </div>
         </div>
 
-        <!-- Recent Transcript Quote Pill -->
-        <div class="slide-quote-pill">
-          <span class="quote-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-          <span class="quote-label">Eğitmenin Son Cümlesi:</span>
-          <span class="quote-text" id="slideTranscriptQuote">"..."</span>
-        </div>
+        <details class="slide-source">
+          <summary>Ders transkriptini göster</summary>
+          <blockquote id="slideTranscriptQuote"></blockquote>
+        </details>
       </div>
 
       <!-- Slide Footer Actions -->
       <div class="slide-footer-bar">
         <div class="slide-footer-left">
-          <button type="button" class="btn btn-sm btn-deep-ai" id="btnDeepSlideAI" title="Local Qwen 3.5 modeli ile slaytı ve kavram şemasını baştan tasarla">
-            <svg class="ui-icon" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg> Qwen 3.5 ile Yeniden Tasarla
-          </button>
           <button type="button" class="btn btn-sm btn-ghost" id="btnSlideSpeak" title="Slayt özetini sesli oku">
             <svg class="ui-icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Sesli Dinle
           </button>
@@ -2099,15 +2051,17 @@
   </div>
 
   <!-- Toast Notifications -->
-  <div class="toast-container" id="toastContainer"></div>
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
+  <script src="/static/ui-messages.js?v=5"></script>
+  <script src="/static/i18n.js?v=1"></script>
   <!-- YouTube Iframe API Script -->
-  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="https://www.youtube.com/iframe_api" async></script>
   <!-- MediaPipe Face Mesh (Open Source Lightweight Client-Side Eye Tracker) -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
   <!-- Mermaid.js (Open Source Presentation Diagram & Flowchart Engine) -->
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <script src="/static/app.js?v=2.6"></script>
+  <script src="/static/app.js?v=3.2"></script>
 </body>
 </html>

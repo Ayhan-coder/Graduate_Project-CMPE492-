@@ -221,6 +221,107 @@ class ServerLogicTests(unittest.TestCase):
         del JOBS[job_id]
 
 
+class TerminologyFallbackTests(unittest.TestCase):
+    requested = "Qwen/Qwen3.5-9B"
+    backup = "Qwen/Qwen3.5-4B"
+    job_id = "terminology-fallback-test"
+
+    def setUp(self):
+        self.job = {"status": "queued", "events": []}
+        JOBS[self.job_id] = self.job
+        self.addCleanup(JOBS.pop, self.job_id)
+        dependencies = {
+            "transcribe": patch("gui.server.transcribe_audio", return_value={
+                "text": "Sprint planning starts today.",
+                "segments": [{"start": 3.0, "end": 6.0, "text": "Sprint planning starts today."}],
+                "duration_s": 6,
+                "latency_s": 0.1,
+                "rtf": 0.02,
+                "model": "test-asr",
+            }),
+            "generate": patch("gui.pipeline.generate_hf"),
+            "cloud": patch("gui.pipeline.generate_evren"),
+            "clear_llm": patch("gui.server.clear_llm_cache"),
+            "clear_gpu": patch("gui.server.clear_gpu_memory"),
+            "cached": patch("gui.server.has_cached_terminology_model", side_effect=lambda model: model == self.backup),
+            "vram": patch("gui.pipeline.get_free_vram_mb", return_value=8000),
+            "log_warning": patch("gui.server.logger.warning"),
+            "profile": patch("gui.server.load_profile", return_value={}),
+        }
+        for name, mocking in dependencies.items():
+            setattr(self, name, mocking.start())
+            self.addCleanup(mocking.stop)
+
+    def run_job(self, cancel_event=None):
+        _run_pipeline_job(
+            self.job_id, Path("dummy.wav"), "test-asr", "en", self.requested, cancel_event=cancel_event,
+        )
+
+    def test_invalid_response_retries_on_cached_model_without_rerunning_asr(self):
+        self.generate.side_effect = [
+            '[{"term": "Sprint", "explanation":',
+            '[{"term": "Sprint planning", "explanation": "The team decides what work to do next."}]',
+        ]
+
+        self.run_job()
+
+        self.transcribe.assert_called_once()
+        self.clear_llm.assert_called_once()
+        self.cloud.assert_not_called()
+        self.assertEqual(self.job["status"], "completed")
+        llm = self.job["result"]["llm"]
+        self.assertEqual(llm["attempted_models"], [self.requested, self.backup])
+        self.assertEqual(llm["requested_model"], self.requested)
+        self.assertEqual(llm["model"], self.backup)
+        self.assertEqual(llm["terms"][0]["timestamp"], "00:03")
+        retry_event = next(event["data"] for event in self.job["events"] if event["data"].get("previous_model"))
+        self.assertEqual(retry_event["previous_model"], self.requested)
+        self.assertEqual(retry_event["model"], self.backup)
+
+    def test_all_available_models_fail_but_transcript_is_kept(self):
+        self.generate.side_effect = [RuntimeError("/private/path"), RuntimeError("Model unavailable")]
+
+        self.run_job()
+
+        self.cloud.assert_not_called()
+        self.assertEqual(self.job["status"], "completed")
+        result = self.job["result"]
+        self.assertEqual(result["asr"]["text"], "Sprint planning starts today.")
+        self.assertEqual(result["llm"]["status"], "unavailable")
+        self.assertIsNone(result["llm"]["model"])
+        self.assertEqual(result["llm"]["attempted_models"], [self.requested, self.backup])
+        self.assertNotIn("/private/path", json.dumps(self.job["events"]))
+        self.assertNotIn("job_error", [event["event"] for event in self.job["events"]])
+
+    def test_valid_empty_response_does_not_need_a_backup(self):
+        self.generate.return_value = "[]"
+
+        self.run_job()
+
+        self.generate.assert_called_once()
+        self.cached.assert_not_called()
+        llm = self.job["result"]["llm"]
+        self.assertEqual(llm["status"], "completed")
+        self.assertEqual(llm["model"], self.requested)
+        self.assertEqual(llm["terms"], [])
+
+    def test_cancellation_stops_failover(self):
+        cancelled = threading.Event()
+
+        def cancel_during_generation(*_args):
+            cancelled.set()
+            raise RuntimeError("Generation interrupted.")
+
+        self.generate.side_effect = cancel_during_generation
+
+        self.run_job(cancel_event=cancelled)
+
+        self.generate.assert_called_once()
+        self.cached.assert_not_called()
+        self.cloud.assert_not_called()
+        self.assertEqual(self.job["status"], "cancelled")
+
+
 class GuiApiTests(unittest.TestCase):
     def test_health(self):
         res = client.get("/api/health")

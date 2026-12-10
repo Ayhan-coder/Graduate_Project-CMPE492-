@@ -6,7 +6,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -17,6 +17,16 @@ from gui.pipeline import build_slide_specification
 from gui.server import JOBS, app
 
 client = TestClient(app)
+
+
+MODEL_SLIDE = {
+    "title": "What keeps a sprint focused?",
+    "subtitle": "Connect sprint planning to the sprint goal.",
+    "core_takeaway": "The sprint goal helps the team decide which work belongs in the sprint.",
+    "cards": [{"title": "Sprint", "desc": "A fixed period for working toward one goal."}],
+    "concept_links": [{"from": "Planning", "relation": "sets", "to": "Sprint goal"}],
+    "check": {"question": "What guides the team's work?", "answer": "The sprint goal."},
+}
 
 
 class BuildSlideSpecificationTests(unittest.TestCase):
@@ -83,51 +93,61 @@ class BuildSlideSpecificationTests(unittest.TestCase):
         self.assertEqual(len(spec["cards"]), 2)
         self.assertEqual(spec["cards"][0]["title"], "Gradient Descent")
 
-    @patch("run_llm.get_or_load_llm")
-    def test_slide_spec_with_mocked_deep_llm(self, mock_get_llm):
-        custom_payload = {
-            "title": "Deep Learning",
-            "subtitle": "Visualized Neural Concepts",
-            "core_takeaway": "AI Takeaway",
-            "analogy": "Deep AI Analogy",
-            "exam_tip": "High-yield exam tip",
-            "cards": [{"icon": "🤖", "title": "Model", "desc": "Trained weights"}],
-            "mermaid_diagram": "graph LR\nA-->B",
-        }
-
-        mock_tokenizer = MagicMock()
-        mock_input_ids = MagicMock()
-        mock_input_ids.shape = [1, 10]
-        mock_tokenizer.return_value.to.return_value = MagicMock(input_ids=mock_input_ids)
-        mock_tokenizer.decode.return_value = json.dumps(custom_payload)
-
-        mock_model = MagicMock()
-        mock_model.device = "cpu"
-        mock_model.generate.return_value = [[0] * 20]
-
-        mock_get_llm.return_value = (mock_model, mock_tokenizer)
+    @patch("gui.pipeline.generate_hf")
+    @patch("gui.pipeline.generate_evren")
+    def test_deepseek_uses_lesson_context_and_validates_slide(self, evren, local):
+        evren.return_value = json.dumps(MODEL_SLIDE)
 
         spec = build_slide_specification(
-            topic="Deep Learning",
-            recent_text="Lecture transcript...",
-            active_terms=[{"term": "Transformer", "explanation": "Self-attention architecture"}],
+            topic="Sprint",
+            recent_text="The sprint starts with planning. The goal guides the team's work.",
+            active_terms=[{"term": "Sprint", "explanation": "Fixed work period", "timestamp": "01:12"}],
+            lang="en",
             use_llm=True,
         )
-        self.assertEqual(spec["core_takeaway"], "AI Takeaway")
-        self.assertEqual(spec["analogy"], "Deep AI Analogy")
-        self.assertEqual(spec["mermaid_diagram"], "graph LR\nA-->B")
 
-    @patch("run_llm.get_or_load_llm", side_effect=RuntimeError("GPU OOM error"))
-    def test_slide_spec_with_failing_llm_falls_back_gracefully(self, mock_get_llm):
-        spec = build_slide_specification(
-            topic="Kazanılmış Değer",
-            recent_text="EVM lecture text",
-            active_terms=[{"term": "EVM", "explanation": "Earned Value"}],
-            use_llm=True,
-        )
-        # Should gracefully fall back to preset heuristic without raising NameError on logger
+        model, context = evren.call_args.args
+        self.assertEqual(model, "evren/deepseek-v4.1-flash")
+        self.assertEqual(json.loads(context)["language"], "English")
+        self.assertIn("Fixed work period", context)
+        self.assertEqual(evren.call_args.kwargs["timeout_s"], 35)
+        local.assert_not_called()
+        self.assertEqual(spec["generation_source"], "llm")
+        self.assertEqual(spec["generation_model"], model)
+        self.assertEqual(spec["cards"][0]["timestamp"], "01:12")
+        self.assertIn("-->|sets|", spec["mermaid_diagram"])
+        self.assertEqual(spec["check"], MODEL_SLIDE["check"])
+
+    @patch("gui.pipeline.generate_hf")
+    @patch("gui.pipeline.generate_evren")
+    def test_qwen_takes_over_for_failed_or_unusable_evren_output(self, evren, local):
+        local.return_value = json.dumps(MODEL_SLIDE)
+
+        for failure in (RuntimeError("cloud unavailable"), '{"title": "Incomplete slide"}'):
+            with self.subTest(failure=type(failure).__name__):
+                evren.reset_mock()
+                local.reset_mock()
+                if isinstance(failure, Exception):
+                    evren.side_effect = failure
+                else:
+                    evren.side_effect = None
+                    evren.return_value = failure
+                spec = build_slide_specification("Sprint", "A sprint starts with planning.", [], use_llm=True)
+                evren.assert_called_once()
+                local.assert_called_once()
+                self.assertEqual(local.call_args.args[0], "Qwen/Qwen3.5-4B")
+                self.assertEqual(spec["generation_model"], "Qwen/Qwen3.5-4B")
+
+    @patch("gui.pipeline.generate_hf", return_value="invalid JSON")
+    @patch("gui.pipeline.generate_evren", side_effect=TimeoutError)
+    def test_both_failures_leave_a_template_slide(self, evren, local):
+        spec = build_slide_specification("Kazanılmış Değer", "EVM lecture text", [], use_llm=True)
+
+        evren.assert_called_once()
+        local.assert_called_once()
         self.assertIn("tuğla", spec["analogy"])
-        self.assertIn("Kazan", spec["title"])
+        self.assertEqual(spec["generation_source"], "template")
+        self.assertIsNone(spec["generation_model"])
 
 
 class HelperSlideApiEndpointTests(unittest.TestCase):
@@ -203,6 +223,28 @@ class HelperSlideApiEndpointTests(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertEqual(data["current_time_s"], 25.0)
+
+    @patch("gui.pipeline.generate_evren", return_value=json.dumps(MODEL_SLIDE))
+    def test_deep_slide_uses_deepseek_regardless_of_terminology_model(self, evren):
+        JOBS[self.job_id]["result"]["llm"]["model"] = "Qwen/Qwen3.5-9B"
+        res = client.post("/api/helper-slide", json={
+            "job_id": self.job_id,
+            "current_time_s": 70.0,
+            "generate_deep_slide": True,
+        })
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["slide_spec"]["generation_model"], "evren/deepseek-v4.1-flash")
+        self.assertIn("projenin", json.loads(evren.call_args.args[1])["transcript"])
+
+    @patch("gui.pipeline.generate_evren")
+    def test_deep_slide_does_not_use_another_lectures_transcript(self, evren):
+        res = client.post("/api/helper-slide", json={
+            "job_id": "missing-lecture",
+            "generate_deep_slide": True,
+        })
+        self.assertEqual(res.status_code, 404)
+        evren.assert_not_called()
 
 
 if __name__ == "__main__":

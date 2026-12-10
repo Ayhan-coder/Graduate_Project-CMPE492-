@@ -109,9 +109,15 @@ class HtmlStructureTests(unittest.TestCase):
             self.assertIn(preset, self.html_content, f"Preset '{preset}' missing in index.html")
 
     def test_quick_demo_chips(self):
-        self.assertIn("TR-1: Project Management", self.html_content)
-        self.assertIn("EN-1: Agile Methodologies", self.html_content)
-        self.assertIn("EN-3: Generative AI", self.html_content)
+        lessons = re.findall(
+            r'<button type="button" class="demo-chip studio-lesson" '
+            r'data-url="https://www\.youtube\.com/watch\?v=([^"]+)" data-language="(tr|en)">',
+            self.html_content,
+        )
+        self.assertEqual(
+            lessons,
+            [("rz5JCvMlCMs", "tr"), ("yzsHZVU_Y7w", "tr"), ("BaH04m_fS1c", "en"), ("2IK3DFHRFfw", "en")],
+        )
 
 
 class JavascriptContractTests(unittest.TestCase):

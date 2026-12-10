@@ -211,6 +211,7 @@ def generate_evren(
     temperature: float = 0.1,
     system_prompt: Optional[str] = None,
     reasoning_effort: Optional[str] = None,
+    timeout_s: Optional[float] = None,
 ) -> str:
     """Generate completion via EVREN cloud LLM endpoint.
 
@@ -219,6 +220,8 @@ def generate_evren(
     """
     target_model = normalize_evren_model_id(model_id)
     client = get_evren_client()
+    if timeout_s is not None:
+        client = client.with_options(timeout=timeout_s, max_retries=0)
     effort = (
         reasoning_effort
         or os.environ.get("EVREN_REASONING_EFFORT")

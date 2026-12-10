@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connection_title">Stüdyoya bağlanılamadı</string>
+    <string name="connection_detail">Bilgisayarda EduTerm sunucusunu başlatın ve emülatör bağlantısını yenileyin.</string>
+    <string name="retry">Yeniden dene</string>
+    <string name="retry_wifi">Wi-Fi bağlantısını yenile</string>
+    <string name="connect_usb">USB veya emülatör üzerinden bağlan</string>
+    <string name="pairing_title">EduTerm’e bağlan</string>
+    <string name="pairing_code">Eşleştirme kodu</string>
+    <string name="pairing_connect">Eşleştir ve bağlan</string>
+    <string name="pairing_code_required">Bilgisayarınızdaki kodu girin.</string>
+    <string name="pairing_required">EduTerm’e bağlanmak için bilgisayarınızdaki eşleştirme kodunu girin.</string>
+    <string name="pairing_invalid">Eşleştirme kodu hatalı. Bilgisayarınızdaki kodu kontrol edin.</string>
+    <string name="pairing_network_error">İki cihazı aynı Wi-Fi ağına bağlayın ve bilgisayardaki EduTerm bağlantısını kontrol edin.</string>
+    <string name="pairing_tls_error">Bilgisayarın sertifikası doğrulanamadı.</string>
+    <string name="desktop_unavailable">Telefon bilgisayara ulaştı. EduTerm sunucusunu başlatıp yeniden deneyin.</string>
+    <string name="downloading">İndirme başlatıldı</string>
+    <string name="download_saved">Dosya kaydedildi</string>
+    <string name="download_failed">Dosya kaydedilemedi</string>
+</resources>
