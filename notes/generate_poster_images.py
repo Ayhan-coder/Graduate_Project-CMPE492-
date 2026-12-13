@@ -112,14 +112,14 @@ def generate_concept_dag():
     
     # Node definition: (id, label, x, y, level_text, bg_color, border_color)
     nodes = [
-        ("N1", "Proje Yönetimi", 0.10, 0.50, "Bloom 1: Hatırlama", "#EBF3FB", "#1B365D"),
-        ("N2", "Proje Yönetim Planı", 0.32, 0.75, "Bloom 2: Anlama", "#EBF3FB", "#1B365D"),
-        ("N3", "İzleme ve Kontrol", 0.32, 0.25, "Bloom 2: Anlama", "#EBF3FB", "#1B365D"),
-        ("N4", "Temel Çizgi (Baseline)", 0.54, 0.75, "Bloom 3: Uygulama", "#E8F8F5", "#1A8AA2"),
-        ("N5", "Kazanılmış Değer (EVM)", 0.54, 0.25, "Bloom 3: Uygulama", "#E8F8F5", "#1A8AA2"),
-        ("N6", "Planlanmış Değer (PV)", 0.74, 0.85, "Bloom 4: Analiz", "#FEF9E7", "#B36B00"),
-        ("N7", "Gerçekleşen Maliyet (AC)", 0.74, 0.50, "Bloom 4: Analiz", "#FEF9E7", "#B36B00"),
-        ("N8", "Sapma İndeksleri (CPI/SPI)", 0.74, 0.15, "Bloom 5: Değerlendirme", "#FADBD8", "#B91E1E"),
+        ("N1", "Project Management", 0.10, 0.50, "Bloom 1: Remember", "#EBF3FB", "#1B365D"),
+        ("N2", "Project Mgmt. Plan", 0.32, 0.75, "Bloom 2: Understand", "#EBF3FB", "#1B365D"),
+        ("N3", "Monitoring & Control", 0.32, 0.25, "Bloom 2: Understand", "#EBF3FB", "#1B365D"),
+        ("N4", "Scope Baseline", 0.54, 0.75, "Bloom 3: Apply", "#E8F8F5", "#1A8AA2"),
+        ("N5", "Earned Value (EVM)", 0.54, 0.25, "Bloom 3: Apply", "#E8F8F5", "#1A8AA2"),
+        ("N6", "Planned Value (PV)", 0.74, 0.85, "Bloom 4: Analyze", "#FEF9E7", "#B36B00"),
+        ("N7", "Actual Cost (AC)", 0.74, 0.50, "Bloom 4: Analyze", "#FEF9E7", "#B36B00"),
+        ("N8", "Variance Indices (CPI/SPI)", 0.74, 0.15, "Bloom 5: Evaluate", "#FADBD8", "#B91E1E"),
     ]
     
     node_coords = {n[0]: (n[2], n[3]) for n in nodes}
@@ -163,7 +163,7 @@ def generate_concept_dag():
         ax.text(x, y - 0.035, bloom, ha='center', va='center', fontsize=5.8, fontstyle='italic', color=border, zorder=4)
         
     # Legend for Pedagogical DAG
-    ax.text(0.50, 0.97, "Zenginleştirilmiş Pedagojik Şema: Kavram Önkoşul Grafiği (Prerequisite DAG)",
+    ax.text(0.50, 0.97, "Enriched Pedagogical Schema: Concept Prerequisite Graph (DAG)",
             ha='center', va='center', fontsize=9, fontweight='bold', color='#1B365D')
             
     plt.tight_layout()
@@ -197,11 +197,11 @@ def generate_asr_chart():
         [en_ci_high[i] - en_wer[i] for i in range(len(models))]
     ]
     
-    rects1 = ax.bar(x - width/2, tr_wer, width, yerr=tr_err, capsize=3, label='Türkçe (TR) Normalized WER %', color='#1B365D', edgecolor='#0F223D', alpha=0.95)
-    rects2 = ax.bar(x + width/2, en_wer, width, yerr=en_err, capsize=3, label='İngilizce (EN) Normalized WER %', color='#1A8AA2', edgecolor='#115E6E', alpha=0.95)
+    rects1 = ax.bar(x - width/2, tr_wer, width, yerr=tr_err, capsize=3, label='Turkish (TR) Normalized WER %', color='#1B365D', edgecolor='#0F223D', alpha=0.95)
+    rects2 = ax.bar(x + width/2, en_wer, width, yerr=en_err, capsize=3, label='English (EN) Normalized WER %', color='#1A8AA2', edgecolor='#115E6E', alpha=0.95)
     
-    ax.set_ylabel('Kelime Hata Oranı (Normalized WER %)', fontsize=8.5, fontweight='bold', color='#1A1A1A')
-    ax.set_title('Çok Dilli ASR Doğruluğu ve %95 Bootstrap Güven Aralıkları', fontsize=9.5, fontweight='bold', pad=10, color='#1B365D')
+    ax.set_ylabel('Word Error Rate (Normalized WER %)', fontsize=8.5, fontweight='bold', color='#1A1A1A')
+    ax.set_title('Multilingual ASR Accuracy and 95% Bootstrap Confidence Intervals', fontsize=9.5, fontweight='bold', pad=10, color='#1B365D')
     ax.set_xticks(x)
     ax.set_xticklabels(models, fontsize=8)
     ax.legend(frameon=True, facecolor='#F8F9FA', edgecolor='#C4C8CF', fontsize=7.5)
@@ -211,14 +211,14 @@ def generate_asr_chart():
     # Add data labels
     for rect in rects1:
         h = rect.get_height()
-        ax.annotate(f'%{h:.1f}',
+        ax.annotate(f'{h:.1f}%',
                     xy=(rect.get_x() + rect.get_width() / 2, h),
                     xytext=(0, 10), textcoords="offset points",
                     ha='center', va='bottom', fontsize=7, fontweight='bold', color='#1B365D')
                     
     for rect in rects2:
         h = rect.get_height()
-        ax.annotate(f'%{h:.1f}',
+        ax.annotate(f'{h:.1f}%',
                     xy=(rect.get_x() + rect.get_width() / 2, h),
                     xytext=(0, 6), textcoords="offset points",
                     ha='center', va='bottom', fontsize=7, fontweight='bold', color='#1A8AA2')

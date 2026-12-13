@@ -139,13 +139,13 @@ def main() -> None:
     tok = AutoTokenizer.from_pretrained(str(local_dir), trust_remote_code=True)
     try:
         model = AutoModelForCausalLM.from_pretrained(
-            str(local_dir), quantization_config=bnb, device_map="auto", trust_remote_code=True
+            str(local_dir), quantization_config=bnb, device_map="auto", low_cpu_mem_usage=True, max_memory={0: "44GiB", "cpu": "120GiB"}, trust_remote_code=True
         )
     except Exception as e1:
         logger.warning("AutoModelForCausalLM failed (%s), trying AutoModelForImageTextToText...", e1)
         from transformers import AutoModelForImageTextToText
         model = AutoModelForImageTextToText.from_pretrained(
-            str(local_dir), quantization_config=bnb, device_map="auto", trust_remote_code=True
+            str(local_dir), quantization_config=bnb, device_map="auto", low_cpu_mem_usage=True, max_memory={0: "44GiB", "cpu": "120GiB"}, trust_remote_code=True
         )
     model.eval()
 
@@ -249,7 +249,11 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # Axis 3: 5-Clip Closed-Gold ATE (146 gold terms)
     # -------------------------------------------------------------------------
-    bundle_path = Path("gold_terms_5clips_bundle.json")
+    bundle_path = Path("data/gold_terms_5clips_bundle.json")
+    if not bundle_path.exists():
+        bundle_path = Path("gold_terms_5clips_bundle.json")
+    if not bundle_path.exists():
+        bundle_path = Path("experiments/data/gold_terms_5clips_bundle.json")
     if bundle_path.exists():
         bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
         tot_ext = tot_hit = tot_gold = json_ok = nl_ate = 0

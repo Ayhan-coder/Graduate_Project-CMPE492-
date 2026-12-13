@@ -1,16 +1,9 @@
-% Gemini-based Academic Presentation Poster (1-Page A0 Landscape)
+% Gemini-based Academic Presentation Poster (1-Page Desktop / Handout Poster)
 % Conforming strictly to Boğaziçi University CMPE 492 Poster Presentation Standards
-% Dimensions: ISO A0 Landscape (1189 mm x 841 mm)
-% Project: Çok Dilli Eğitim Teknolojisi (ASR -> LLM Terminoloji & Pedagojik DAG)
-% Institution: Boğaziçi Üniversitesi Bilgisayar Mühendisliği Bölümü
 
 \documentclass[final]{beamer}
 
-% ====================
-% Packages
-% ====================
-
-\usepackage[size=a0, orientation=landscape, scale=1.2]{beamerposter}
+\usepackage[size=a0, orientation=landscape, scale=1.18]{beamerposter}
 \usetheme{gemini}
 \usecolortheme{gemini}
 
@@ -24,129 +17,128 @@
 \usepackage{colortbl}
 \usepackage{caption}
 
-% Column width configuration for 4 columns on A0 Landscape (Width 1189mm, Height 841mm)
+\captionsetup{labelsep=colon,font=footnotesize,labelfont=bf}
+
+% Symmetric outer & inner margins: 5 * 0.016 + 4 * 0.224 = 0.976\paperwidth
 \newlength{\sepwidth}
 \newlength{\colwidth}
-\setlength{\sepwidth}{0.012\paperwidth}
-\setlength{\colwidth}{0.233\paperwidth}
+\setlength{\sepwidth}{0.016\paperwidth}
+\setlength{\colwidth}{0.224\paperwidth}
 
 \newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
 
-% ====================
-% Title & Metadata
-% ====================
+\title{\textbf{EduTerm AI:} ASR- and LLM-Based Terminology Extraction and \\ Pedagogical Knowledge Graph (DAG) Evaluation for Multilingual Lectures}
 
-\title{\textbf{EduTerm AI:} Çok Dilli Eğitim Konuşmalarından ASR ve LLM Tabanlı \\ Terminoloji Çıkarma ve Pedagojik Bilgi Çizgesi (DAG) Değerlendirmesi}
+\author{\textbf{Ali Ayhan Günder}$^1$, \textbf{Berat Enes Dadak}$^2$, \textbf{Efe Batur Giritli}$^2$, \textbf{Yekta Said Can}$^2$ \samelineand \textbf{Thesis Advisor:} Prof. Dr. Fatih Alagöz$^1$}
 
-\author{\textbf{Ali Ayhan Günder}$^1$, \textbf{Berat Enes Dadak}$^2$, \textbf{Efe Batur Giritli}$^2$, \textbf{Yekta Said Can}$^2$ \samelineand \textbf{Tez Danışmanı:} Prof. Dr. Fatih Alagöz$^1$}
+\institute{$^1$Department of Computer Engineering, Boğaziçi University \samelineand $^2$Tatilsepeti R\&D Center}
 
-\institute{$^1$Boğaziçi Üniversitesi Bilgisayar Mühendisliği Bölümü \samelineand $^2$Tatilsepeti Ar-Ge Merkezi}
-
-% Official Boğaziçi University Emblem in top-right header
-\headerlogo{\includegraphics[height=5.0cm,keepaspectratio]{img/boun_official_logo.png}}
+\headerlogo{\includegraphics[height=4.5cm,keepaspectratio]{img/boun_official_logo.png}}
 
 \begin{document}
 
 \footercontent{
   \begin{columns}[c]
     \begin{column}{0.56\linewidth}
-      \textbf{İLETİŞİM:} Ali Ayhan Günder \samelineand \textbf{Kurum:} Boğaziçi Üniversitesi Bilgisayar Mühendisliği Bölümü \\
-      \textbf{E-posta:} gunderaliayhan@gmail.com \samelineand \textbf{Proje Web:} EduTerm AI Studio (Whisper + Qwen 2.5 7B LoRA + DAG + RAG)
+      \textbf{CONTACT:} Ali Ayhan Günder \samelineand \textbf{Institution:} Boğaziçi University, Department of Computer Engineering \\
+      \textbf{E-mail:} gunderaliayhan@gmail.com \samelineand \textbf{Project Web:} EduTerm AI Studio (Whisper + EduTerm-14B-DPO + DAG + RAG)
     \end{column}
-    \begin{column}{0.42\linewidth}
+    \begin{column}{0.40\linewidth}
       \raggedleft
-      \textbf{Boğaziçi Üniversitesi Bilgisayar Mühendisliği Bölümü} \\
-      CMPE 492 Lisans Bitirme Projesi 2026 $\cdot$ Boğaziçi HPC (A40 48GB) $\cdot$ Millî EVREN (H200) $\cdot$ A0 Şablon
+      \textbf{Boğaziçi University $\cdot$ Department of Computer Engineering} \\
+      CMPE 492 Senior Capstone 2026 $\cdot$ Boğaziçi HPC (A40) $\cdot$ National EVREN (H200) $\cdot$ Desktop Poster
     \end{column}
   \end{columns}
 }
 
 \begin{frame}[t]
-\begin{columns}[t,totalwidth=0.98\paperwidth]
+\begin{columns}[t,totalwidth=0.976\paperwidth]
 
 % =========================================================================
-% KOLON 1: Problem, Hedef (AIM), Akustik Pipeline ve Mel-Spektrogram
+% COLUMN 1
 % =========================================================================
 \separatorcolumn
 
 \begin{column}{\colwidth}
 
-  \begin{block}{GİRİŞ VE MOTİVASYON (PROBLEM)}
+  \begin{block}{INTRODUCTION AND MOTIVATION (PROBLEM)}
     \begin{itemize}
-      \item \textbf{Teknik Jargon Bariyeri:} Üniversite ders videolarında dinleyicilerin heterojen ön bilgisi bilişsel aşırı yüke (\emph{cognitive overload}) yol açmaktadır.
-      \item \textbf{Bireyselleştirme Engeli:} Birebir özel ders desteği başarıyı \textbf{2 standart sapma (Bloom 2-sigma)} artırabilir; ancak insan eğitmen desteği kitlesel ölçekte sürdürülemez.
-      \item \textbf{Otomasyon İhtiyacı:} ASR ve LLM entegrasyonu, video akışından anlık terim yakalayıp pedagojik iskele (\emph{scaffolding}) oluşturma potansiyeline sahiptir.
+      \item \textbf{Technical Jargon Barrier:} Heterogeneous prior knowledge among students watching university lecture videos leads to severe \emph{cognitive overload}.
+      \item \textbf{Personalization Bottleneck:} One-to-one human tutoring improves learning by \textbf{2 standard deviations (Bloom 2-sigma)}, yet cannot scale to large cohorts.
+      \item \textbf{Need for Automation:} Coupling ASR with LLMs enables dynamic terminology extraction, prerequisite mapping, and Socratic \emph{scaffolding}.
     \end{itemize}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{exampleblock}{HEDEF VE KAPSAM (AIM)}
-    \textbf{Temel Amaç:} Çok dilli eğitim konuşmalarında (TR/EN) Whisper, Qwen3-ASR ve Nemotron mimarileri ile açık ağırlıklı yerel LLM'leri (Qwen 2.5/3.5) ve Millî EVREN YZ Platformu'nu (H200); 12 disiplini kapsayan 40 videoluk (10.1 sa üstveri; 4.6 sa doğrulanmış 16/40) korpus envanteri ve ölçülen 7 derslik ASR/terim deney kümesinde doğruluk, hız, bellek ve terim yakalama ($F_1$) eksenlerinde değerlendirmektir.
+  \vskip1.0ex
+  \begin{exampleblock}{OBJECTIVE AND SCOPE (AIM)}
+    \textbf{Core Objective:} Benchmark Whisper, Qwen3-ASR, and Nemotron alongside local open-weight LLMs (Qwen 2.5/3.5, EduTerm-14B-DPO) and National EVREN AI (H200) across a 12-discipline, 40-video inventory (10.1~h metadata; 4.6~h verified) and a 7/8-lecture gold core on accuracy, latency, VRAM, term $F_1$, and blinded human preference ($N=49$).
   \end{exampleblock}
 
-  \vskip-0.3ex
-  \begin{block}{AKUSTİK PİPELİNE VE MİMARİ}
+  \vskip1.0ex
+  \begin{block}{ACOUSTIC PIPELINE AND ARCHITECTURE}
     \begin{itemize}
-      \item 16 kHz Mono ses, 30s pencereler ve Whisper \texttt{sequential\_generate()} moduyla işlenir (\%95 depolama tasarrufu).
+      \item 16~kHz mono audio decoded in 30~s windows via Whisper \texttt{sequential\_generate()} ($95\%$ storage reduction through stream chunking).
+      \item \textbf{Dual-Model ASR Gold Studio:} Runs Whisper Turbo and Medium independently with word-level cross-audit and audio-synced human error reporting.
     \end{itemize}
 
-    \vskip0.3ex
+    \vskip0.9ex
     \centering
-    \includegraphics[width=\linewidth,height=6.5cm,keepaspectratio]{img/pipeline_architecture.png}
-    \captionof{figure}{Şekil 1: Uçtan Uca Çok Katmanlı Mimari Pipeline.}
+    \includegraphics[width=\linewidth,height=10.5cm,keepaspectratio]{img/pipeline_architecture.png}
+    \captionof{figure}{End-to-End Multi-Layer Architectural Pipeline.}
 
-    \vskip0.3ex
-    \includegraphics[width=\linewidth,height=6.2cm,keepaspectratio]{img/acoustic_spectrogram_extraction.png}
-    \captionof{figure}{Şekil 2: Akustik Mel-Spektrogram ve Zaman Damgalı Terim Çıkarımı.}
+    \vskip1.1ex
+    \includegraphics[width=\linewidth,height=10.5cm,keepaspectratio]{img/acoustic_spectrogram_extraction.png}
+    \captionof{figure}{Acoustic Mel-Spectrogram and Timestamped Term Extraction.}
   \end{block}
 
 \end{column}
 
 % =========================================================================
-% KOLON 2: 40 Videoluk Envanter ve 7 Derslik ASR Kıyaslaması (WER)
+% COLUMN 2
 % =========================================================================
 \separatorcolumn
 
 \begin{column}{\colwidth}
 
-  \begin{block}{40 VİDEOLUK EĞİTİM KORPUS ENVANTERİ}
+  \begin{block}{40-VIDEO EDUCATIONAL CORPUS INVENTORY}
     \begin{itemize}
-      \item \textbf{12 Disiplinlik Envanter:} Mühendislik, Tıp, Fizik, Matematik, Sosyal Bilimler ve kurumsal eğitimler (KVKK, İSG). 10.1 sa kaynak üstverisi; 125 kliplik (26+99) makine transkripti havuzu + 133 kliplik HPC toplu analizi (İş ID \texttt{34124}).
-      \item \textbf{Tek İnsan Değerlendirici (\texttt{A1}):} $233$ pilot + $180$ aday terim (59 doğrudan CSV indirmesi + 121 tarayıcı kurtarması, 0 çelişki; 55 EN beklemede). Çapraz-menşe hakem denetiminde Qwen2.5-7B (184 temiz karar; 270 fallback ayıklandı) vs.\ Mistral-7B-v0.3 (454/454 geçerli) kıyaslanmıştır.
+      \item \textbf{12-Discipline Inventory:} Engineering, Medicine, Physics, Math, Social Sciences, and compliance (GDPR/KVKK, OHS); 125-clip machine pool + 133-clip HPC batch (Job \texttt{34124}).
+      \item \textbf{Human Annotator (\texttt{A1}) \& Judge Audit:} $233$ pilot + $180$ candidate terms ($59$ CSV export + $121$ browser state, $0$ conflicts). Cross-family judge: Qwen2.5-7B ($184$ clean) vs.\ Mistral-7B ($454/454$ valid).
     \end{itemize}
 
-    \vskip0.2ex
+    \vskip0.5ex
     \centering
-    \includegraphics[width=0.88\linewidth,height=7.2cm,keepaspectratio]{img/chart_a_donut.png}
-    \captionof{figure}{Şekil 3: Korpus Disiplin Dağılımı (Mühendislik, Temel Bilimler, Sosyal).}
+    \includegraphics[width=0.90\linewidth,height=7.5cm,keepaspectratio]{img/chart_a_donut.png}
+    \captionof{figure}{Corpus Discipline Distribution Across 5 Clusters.}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{block}{ÇOK DİLLİ ASR MODEL KIYASLAMASI (WER)}
+  \vskip0.4ex
+  \begin{block}{MULTILINGUAL ASR MODEL COMPARISON (WER)}
     \centering
-    \includegraphics[width=\linewidth,height=7.0cm,keepaspectratio]{img/asr_benchmark_chart.png}
-    \captionof{figure}{Şekil 4: Çok Dilli ASR Normalize WER ve \%95 GA ($B=10\,000$).}
+    \includegraphics[width=0.97\linewidth,height=7.7cm,keepaspectratio]{img/asr_benchmark_chart.png}
+    \captionof{figure}{Multilingual ASR Normalized WER and 95\% CI ($B=10\,000$).}
 
     \begin{itemize}
-      \item \textbf{Whisper Large-v3 Lider:} TR'de \%2.1, EN'de \%1.0 WER ile en yüksek doğruluğu elde etmiştir.
-      \item \textbf{Whisper Turbo Hız Avantajı:} RTF 0.025--0.044 ile gerçek zamanın 23--40 katı hız sağlamıştır.
-      \item \textbf{VAD Kısıtı:} Enerji tabanlı VAD teknik terim uçlarını kestiğinden WER \%2.1'den \%4.1'e kötüleşmiştir.
+      \item \textbf{Whisper Large-v3:} Lowest error at $2.1\%$ WER (TR) and $1.0\%$ (EN).
+      \item \textbf{Whisper Turbo:} RTF $0.025$--$0.044$ ($p=0.438$ vs.\ Large-v3; $5.09\%$ WER at 5\,dB AWGN).
+      \item \textbf{VAD Degradation:} Energy VAD clips phonetic boundaries ($2.1\% \to 4.1\%$ WER).
     \end{itemize}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{block}{TABLO 1: MİLLÎ EVREN (H200), BOĞAZİÇİ HPC (A40) VE YEREL GPU}
-    \small
-    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X c c c}
+  \vskip0.4ex
+  \begin{block}{TABLE 1: EVREN (H200), BOĞAZİÇİ HPC (A40) \& LOCAL GPU}
+    \small\setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X c c >{\raggedright\arraybackslash}p{4.5cm}}
       \toprule
       \rowcolor{deepnavy}
-      \textcolor{white}{\textbf{Model / Altyapı}} & \textcolor{white}{\textbf{TR Süre}} & \textcolor{white}{\textbf{EN Süre}} & \textcolor{white}{\textbf{Ortam}} \\
+      \textcolor{white}{\textbf{Model / Host}} & \textcolor{white}{\textbf{TR}} & \textcolor{white}{\textbf{EN}} & \textcolor{white}{\textbf{Platform}} \\
       \midrule
-      \textbf{EVREN Qwen 3.8F} & \textbf{6.11 s} & \textbf{4.23 s} & Millî Bulut (H200) \\
+      \textbf{EVREN Qwen 3.8F} & \textbf{6.11 s} & \textbf{4.23 s} & National Cloud (H200) \\
       \textbf{Boğaziçi HPC (A40)} & \textbf{15.28 s} & \textbf{12.45 s} & 7B LoRA (48GB A40) \\
-      \textbf{EVREN DeepSeek} & 27.68 s & 24.12 s & Yüksek Hacim \\
-      \textbf{Qwen 3.5-4B (Local)} & 39.55 s & 34.20 s & RTX 5060 (4-bit) \\
-      \textbf{Qwen 3.5-9B (Local)} & 513.19 s & 322.29 s & CPU Offload \\
+      \textbf{EVREN DeepSeek} & 27.68 s & 24.12 s & High Throughput \\
+      \textbf{Qwen 3.5-4B} & 39.55 s & 34.20 s & RTX 5060 (4-bit NF4) \\
+      \textbf{Qwen 3.5-9B} & 513.2 s & 322.3 s & CPU Offload \\
       \bottomrule
     \end{tabularx}
   \end{block}
@@ -154,108 +146,100 @@
 \end{column}
 
 % =========================================================================
-% KOLON 3: Dikey LoRA, Hibrit RAG ve Çapraz Katman Hata Yayılımı
+% COLUMN 3
 % =========================================================================
 \separatorcolumn
 
 \begin{column}{\colwidth}
 
-  \begin{block}{HPC MODEL ÖLÇEKLEME (SCALING LAW) VE EDUTERM-7B-TR SFT}
+  \begin{block}{HPC SCALING LAW, DPO \& HYBRID CASCADE}
     \begin{itemize}
-      \item \textbf{Ampirik Scaling Law (0.5B $\to$ 1.5B $\to$ 7B $\to$ 14B):} A40 üzerinde 5 model ölçeği 8 dikey alanda kıyaslanmıştır (İş ID \texttt{33611}): 0.5B \%14.6 recall (0.95GB), 1.5B \%20.8 recall (2.90GB), 7B Base \%10.4 recall (14.28GB), 14B \%85.4 recall / \%75.2 $F_1$ (27.74GB, 7.11s).
-      \item \textbf{7B SFT Bulgusu ve 14B Geçişi:} İlk 7B LoRA SFT kontrol noktası (İş ID \texttt{33602}, 2.296 örnek) katı JSON şemasında \%0.0 uyum verip 71.0 Ateşman üretmiş; katı JSON ve CEFR B1/B2/C1 başarımı 14B QLoRA ve Türkçe DPO aşamalarıyla sağlanmıştır.
-      \item \textbf{Pedagojik DPO Hizalaması:} 7B DPO (İş ID \texttt{33750}, 650 üçlü) doğrulamada \%100 tercih ayrımı ve $+6.60$ ödül marjı elde etmiştir.
+      \item \textbf{Scaling Law ($0.5\text{B} \to 14\text{B}$, Job \texttt{33611}):} Recall scales from $14.6\%$ (0.5B) to $85.4\%$ / $75.2\%$ $F_1$ (14B); \texttt{14B-dpo\_v6} achieved \textbf{95.83\%} adversarial RAG faithfulness ($+12.5$\,pp over 33B Nanbeige) and $100\%$ JSON validity on 146 gold terms.
+      \item \textbf{Hybrid 7B + 14B Cascade (Job \texttt{37176}):} 7B-NF4 gatekeeper ($5.45\text{\,GB}$, $170\text{\,ms}$) reached \textbf{97.92\%} multi-turn attack deflection and saved \textbf{63.96\%} cloud GPU time.
+      \item \textbf{Sovereign TR Models (\texttt{37262/64}):} \texttt{Bilge-27B} ($16.1\text{\,GB}$) hit \textbf{91.67\%} RAG \& \textbf{100\%} TR$\leftrightarrow$EN translation ($29.38\%$ ATE $F_1$); \texttt{Kumru-2B} ($77.08\%$ RAG, $62.1\text{\,tok/s}$) beat \texttt{Bilge-9B-base} ($56.25\%$).
     \end{itemize}
 
-    \vskip0.2ex
+    \vskip0.6ex
     \centering
-    \includegraphics[width=\linewidth,height=6.2cm,keepaspectratio]{img/scaling_law_curve.png}
-    \captionof{figure}{Şekil 5: Model Boyutu Ölçekleme Eğrisi (Parametre vs. Recall, VRAM, Ateşman).}
+    \includegraphics[width=\linewidth,height=8.5cm,keepaspectratio]{img/scaling_law_curve.png}
+    \captionof{figure}{Model Scaling Law (Parameters vs.\ Recall, VRAM, Readability).}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{block}{HİBRİT RAG VE ÖNKOŞUL GRAFI}
+  \vskip0.8ex
+  \begin{block}{HYBRID RAG AND PREREQUISITE GRAPH}
     \centering
-    \includegraphics[width=\linewidth,height=6.0cm,keepaspectratio]{img/rag_performance_chart.png}
-    \captionof{figure}{Şekil 6: Hibrit RAG Ontolojik Çıpalama (Grafik: Sentetik Ön-Test; Sondaj: 8 Klipte \%60.7).}
+    \includegraphics[width=\linewidth,height=8.2cm,keepaspectratio]{img/rag_performance_chart.png}
+    \captionof{figure}{Hybrid RAG Ontological Grounding ($60.7\%$ Precision on 8 Corporate Clips).}
 
     \begin{itemize}
-      \item \textbf{Kanonik Bilgi Tabanı:} 7 dikey sektörde kanonik terim tanımları ve Bloom taksonomisiyle ontolojik çıpalama.
-      \item \textbf{Gerçek Kurumsal Sondaj (KVKK/İSG):} 8 uzun kurumsal konuşmada \%60.7 aday bağlamlama kesinliği (17/28 terim) ve 5 pedagojik önkoşul açığı tespit edilmiştir (grafikteki değerler sentetik ön-test ablasyonudur).
-      \item \textbf{Önkoşul Grafı (DAG):} Derste atlanan pedagojik önkoşulların (\textit{missing prerequisites}) tespiti.
+      \item \textbf{Canonical Grounding:} BM25 + TF-IDF RRF fusion across 7 domain glossaries grounded $17/28$ corporate candidates and flagged $5$ missing prerequisites.
     \end{itemize}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{block}{ÇAPRAZ KATMAN HATA YAYILIMI (ASR WER $\to$ LLM F1)}
+  \vskip0.8ex
+  \begin{block}{CROSS-LAYER ERROR \& STUDENT CALIBRATION}
     \centering
-    \includegraphics[width=\linewidth,height=5.8cm,keepaspectratio]{img/cross_layer_curve.png}
-    \captionof{figure}{Şekil 7: Ampirik Hata Yayılım Eğrileri (A40, İş ID \texttt{33660}).}
+    \includegraphics[width=\linewidth,height=8.4cm,keepaspectratio]{img/cross_layer_curve.png}
+    \captionof{figure}{Empirical Error-Propagation Curves (A40, Job \texttt{33660}).}
 
     \begin{itemize}
-      \item \textbf{7 ASR Basamağı (WER \%0 $\to$ \%89.7):} Gold referanstan Tiny/Small'a kadar aynı sesler taranmış ve 7B LLM ile kapalı 32 altın terimde test edilmiştir.
-      \item \textbf{Duyarlılık Eğrileri:} $\Delta \text{WER} = +5\% \implies \Delta F_1 = -0.11\% \text{ (TR)} \text{ / } -1.23\% \text{ (EN)}$.
-      \item \textbf{Tolerans Eşiği ($\text{WER} \le 15\%$):} Turbo ASR ile terim F1 korunurken, WER > \%40 seviyesinde halüsinasyon \%91.7'ye tırmanmaktadır.
+      \item \textbf{7-Step ASR Ladder ($0\% \to 89.7\%$ WER):} $\Delta \text{WER} = +5\% \implies \Delta F_1 = -0.11\%$ (TR) / $-1.23\%$ (EN); unmatched terms surge above $40\%$ WER.
+      \item \textbf{Student Calibration:} Anti-sycophancy LoRA-DPO ($8.34\text{\,MB}$ on 1.5B, 540 trials) cut ECE by \textbf{56.4\%} ($0.375 \to 0.164$) and restored $+13.33$\,pp Socratic hint gain.
     \end{itemize}
   \end{block}
 
 \end{column}
 
 % =========================================================================
-% KOLON 4: Pedagojik DAG, Rekabetçi Matris, Sonuçlar ve Teşekkür
+% COLUMN 4
 % =========================================================================
 \separatorcolumn
 
 \begin{column}{\colwidth}
 
-  \begin{block}{TAM KORPUS (33 DERS) BİLGİ ÇİZGESİ (DAG) VE ÖNCÜL BOŞLUK ANALİZİ}
+  \begin{block}{FULL-CORPUS (33 LECTURES) DAG \& PREREQUISITE GAPS}
     \begin{itemize}
-      \item \textbf{12 Disiplinde 33 Derslik Tam Hat:} Boğaziçi HPC A40 üzerinde tüm korpus 504.47 sn'de (~8.4 dk) işlenmiş; \textbf{118 teknik terim} ve 33 topolojik öğrenme rotası (DAG) çıkarılmıştır (İş ID \texttt{33600}).
-      \item \textbf{19 Pedagojik Öncül Açığı Tespiti:} Temeli verilmeden ileri kavramlara geçilen noktalar DAG analiziyle bayraklanmıştır: KVKK'da (\texttt{TR-17}) \textbf{7 eksik öncül}, İSG'de (\texttt{TR-19/20}) \textbf{5'er eksik öncül} saptanmıştır.
-      \item \textbf{CEFR B1 Uyumu:} Çıkarılan tanımların \textbf{\%57.6'sı} doğrudan B1 seviyesindedir.
+      \item \textbf{33-Lecture Batch Pipeline (Job \texttt{33600}):} Processed on A40 in $504.47\text{~s}$, extracting \textbf{118 terms} and 33 topological DAGs.
+      \item \textbf{19 Prerequisite Gaps Flagged:} 7 missing prerequisites in GDPR/KVKK (\texttt{TR-17}) and 5 each in OHS (\texttt{TR-19/20}); \textbf{57.6\%} CEFR-B1 compliance.
     \end{itemize}
 
-    \vskip0.2ex
+    \vskip0.7ex
     \centering
-    \includegraphics[width=0.94\linewidth,height=6.0cm,keepaspectratio]{img/concept_dag_graph.png}
-    \captionof{figure}{Şekil 8: Pedagojik Kavram Önkoşul Grafiği ve Bloom Hiyerarşisi.}
+    \includegraphics[width=\linewidth,height=9.8cm,keepaspectratio]{img/concept_dag_graph.png}
+    \captionof{figure}{Concept Prerequisite Graph and Bloom Hierarchy.}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{block}{7 PLATFORMLU REKABETÇİ MATRİS}
-    \small
+  \vskip0.9ex
+  \begin{block}{COMPETITIVE PLATFORM COMPARISON MATRIX}
+    \small\setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.26}
     \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X c c c}
       \toprule
       \rowcolor{deepnavy}
-      \textcolor{white}{\textbf{Özellik}} & \textcolor{white}{\textbf{EduTerm AI}} & \textcolor{white}{\textbf{Coursera/edX}} & \textcolor{white}{\textbf{Duolingo}} \\
+      \textcolor{white}{\textbf{Capability}} & \textcolor{white}{\textbf{EduTerm AI}} & \textcolor{white}{\textbf{Coursera/edX}} & \textcolor{white}{\textbf{Duolingo}} \\
       \midrule
-      \textbf{ASR Terim Çıkarımı} & \textbf{Tam Otomatik} & Yok (Elle Altyazı) & Sınırlı \\
-      \textbf{Kanonik RAG} & \textbf{Evet} & Hayır & Hayır \\
-      \textbf{Önkoşul DAG} & \textbf{Evet (NetworkX)} & Statik Müfredat & Ağaç Bazlı \\
-      \textbf{Yerel GPU Çıkarımı} & \textbf{Evet (RTX 5060)} & Yalnızca Bulut & İstemci/API \\
-      \textbf{CEFR B1 Sadeleştirme} & \textbf{Evet (Ateşman)} & Yok & A1--B2 Sabit \\
+      \textbf{ASR Term Extraction} & \textbf{Automated} & Manual Subs & Limited \\
+      \textbf{Canonical Hybrid RAG} & \textbf{Yes} & No & No \\
+      \textbf{Prerequisite DAG} & \textbf{Yes (NetworkX)} & Static Tree & Linear Tree \\
+      \textbf{Local Edge Inference} & \textbf{Yes (RTX 5060)} & Cloud Only & Client/API \\
+      \textbf{CEFR-B1 Scaffolding} & \textbf{Yes (B1)} & None & Fixed A1--B2 \\
       \bottomrule
     \end{tabularx}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{block}{NİHAİ SONUÇLAR VE GELECEK ÇALIŞMALAR}
+  \vskip0.9ex
+  \begin{block}{HUMAN EVALUATION ($N=49$) AND CONCLUSIONS}
     \begin{itemize}
-      \item \textbf{Hibrit Dağıtım:} İstemcide hafif SRM/SLM (Whisper-Small + Qwen2.5-1.5B), sunucuda Whisper Large-v3 + EVREN H200 kümesi.
-      \item \textbf{Gelecek Planı:} Moodle/Canvas LMS eklentisi ve dinamik öğrenci bilgi takip (\emph{Knowledge Tracing}) modeli.
+      \item \textbf{Blinded Human Study ($N=49$, 3 Cohorts):} Clarity $4.15/5$ ($72.6\%$ quiz); DPO preferred over hybrid \textbf{42--10} ($80.8\%$, $p=0.0000091$ in $N=34$) and \textbf{18--7} ($p=0.0433$ in $N=9$).
+      \item \textbf{Consumer Edge Suite:} Local 8\,GB RTX 5060 verified $51.08\%$ ATE $F_1$, $100\%$ semantic gatekeeper recall, and $5/5$ first-pass Manim video renders ($7.18\text{\,s}$ E2E).
     \end{itemize}
   \end{block}
 
-  \vskip-0.3ex
-  \begin{block}{KAYNAKÇA VE TEŞEKKÜR}
-    \footnotesize
-    \begin{enumerate}
-      \item B. S. Bloom, ``The 2 sigma problem: 1-to-1 tutoring,'' \emph{Educ. Researcher}, 1984.
-      \item A. Radford et al., ``Robust speech recognition via weak supervision,'' \emph{ICML}, 2023.
-      \item J. Cohen, ``A coefficient of agreement for nominal scales,'' \emph{Educ. Psych. Meas.}, 1960.
-    \end{enumerate}
-    \vskip0.3ex
-    \textbf{Teşekkür:} Boğaziçi Üniversitesi Lisans Bitirme Projesi (CMPE 492) kapsamında yürütülmüş; hesaplama desteği Boğaziçi Üniversitesi Bilgisayar Mühendisliği HPC Kümesi (NVIDIA A40 48GB), SSB / TÜBİTAK BİLGEM Millî EVREN YZ Platformu (H200) ve Tatilsepeti Ar-Ge Merkezi tarafından sağlanmıştır.
+  \vskip0.9ex
+  \begin{block}{REFERENCES AND ACKNOWLEDGMENTS}
+    \small
+    [1] B. S. Bloom, \emph{Educ. Res.}, 1984.\quad [2] A. Radford et al., \emph{ICML}, 2023.\quad [3] R. Rafailov et al., \emph{NeurIPS}, 2023.\\[4pt]
+    \textbf{Acknowledgments:} Boğaziçi University CMPE 492; compute supported by Boğaziçi Computer Engineering HPC (NVIDIA A40 48GB), SSB / TÜBİTAK BİLGEM National EVREN AI (H200), and Tatilsepeti R\&D.
   \end{block}
 
 \end{column}

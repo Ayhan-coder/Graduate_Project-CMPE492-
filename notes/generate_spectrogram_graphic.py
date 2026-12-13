@@ -36,8 +36,8 @@ def generate_spectrogram_sample():
     
     # Display Mel-Spectrogram
     im = ax1.imshow(spec_data, origin='lower', aspect='auto', extent=[0, 4.0, 0, 8000], cmap='viridis')
-    ax1.set_ylabel('Frekans (Hz)', fontsize=9, fontweight='bold', color='#1A2B4C')
-    ax1.set_title('16 kHz Akustik Sinyal & Mel-Spektrogram (Kirchhoff Devre Analizi Dersi)', fontsize=9.5, fontweight='bold', color='#0D233A', pad=6)
+    ax1.set_ylabel('Frequency (Hz)', fontsize=9, fontweight='bold', color='#1A2B4C')
+    ax1.set_title('16 kHz Acoustic Signal & Mel-Spectrogram (Kirchhoff Circuit Analysis Lecture)', fontsize=9.5, fontweight='bold', color='#0D233A', pad=6)
     ax1.tick_params(colors='#333333', labelsize=8)
     
     # Overlay timestamp boundaries
@@ -55,22 +55,22 @@ def generate_spectrogram_sample():
     ax2.set_facecolor('#F8FBFD')
     ax2.set_xlim(0, 4.0)
     ax2.set_ylim(0, 2.8)
-    ax2.set_xlabel('Zaman (saniye)', fontsize=9, fontweight='bold', color='#1A2B4C')
+    ax2.set_xlabel('Time (seconds)', fontsize=9, fontweight='bold', color='#1A2B4C')
     ax2.set_yticks([])
     ax2.tick_params(colors='#333333', labelsize=8)
     
     # Box 1: Whisper ASR tokens
-    ax2.text(0.1, 2.1, 'ASR Çıktısı:', fontsize=8.5, fontweight='bold', color='#1A2B4C', va='center')
-    ax2.text(1.4, 2.1, '"...Kirchhoff akım kanununa göre..."', fontsize=8.5, color='#0D233A', ha='center', va='center',
+    ax2.text(0.1, 2.1, 'ASR Output:', fontsize=8.5, fontweight='bold', color='#1A2B4C', va='center')
+    ax2.text(1.4, 2.1, '"...by Kirchhoff\'s current law..."', fontsize=8.5, color='#0D233A', ha='center', va='center',
              bbox=dict(boxstyle='round,pad=0.3', facecolor='#FFEBE6', edgecolor='#FF8A65', linewidth=1))
-    ax2.text(3.05, 2.1, '"...düğüm gerilimleri toplamı..."', fontsize=8.5, color='#0D233A', ha='center', va='center',
+    ax2.text(3.05, 2.1, '"...sum of nodal voltages..."', fontsize=8.5, color='#0D233A', ha='center', va='center',
              bbox=dict(boxstyle='round,pad=0.3', facecolor='#E8F5E9', edgecolor='#81C784', linewidth=1))
     
     # Box 2: LLM Canonical Term & DAG Node
-    ax2.text(0.1, 0.9, 'LLM Terim & DAG:', fontsize=8.5, fontweight='bold', color='#1A2B4C', va='center')
-    ax2.text(1.4, 0.9, 'Terim: "Kirchhoff Yasası"\nKanonik ID: KCL-01 | Skor: 0.98', fontsize=7.5, color='#0D233A', ha='center', va='center',
+    ax2.text(0.1, 0.9, 'LLM Term & DAG:', fontsize=8.5, fontweight='bold', color='#1A2B4C', va='center')
+    ax2.text(1.4, 0.9, 'Term: "Kirchhoff\'s Law"\nCanonical ID: KCL-01 | Score: 0.98', fontsize=7.5, color='#0D233A', ha='center', va='center',
              bbox=dict(boxstyle='round,pad=0.3', facecolor='#E1F5FE', edgecolor='#4FC3F7', linewidth=1.2))
-    ax2.text(3.05, 0.9, 'Terim: "Düğüm Analizi"\nKanonik ID: NDM-04 | Skor: 0.95', fontsize=7.5, color='#0D233A', ha='center', va='center',
+    ax2.text(3.05, 0.9, 'Term: "Nodal Analysis"\nCanonical ID: NDM-04 | Score: 0.95', fontsize=7.5, color='#0D233A', ha='center', va='center',
              bbox=dict(boxstyle='round,pad=0.3', facecolor='#EDE7F6', edgecolor='#B39DDB', linewidth=1.2))
     
     plt.tight_layout()

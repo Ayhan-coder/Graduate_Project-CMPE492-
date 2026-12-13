@@ -11,7 +11,7 @@ plt.rcParams['font.family'] = 'sans-serif'
 
 def generate_donut_chart_a():
     # 5 Discipline clusters in the 40-video inventory (20 TR, 20 EN, 10.1 hours metadata; 4.6 hours verified on disk)
-    labels = ['Bilgisayar & YZ', 'Mühendislik & Devre', 'Fizik & Matematik', 'Sosyal & Turizm', 'Kurumsal Uyum (KVKK/İSG)']
+    labels = ['CS & AI', 'Engineering & Circuits', 'Physics & Math', 'Social & Tourism', 'Compliance (GDPR/OHS)']
     sizes = [10, 8, 8, 6, 8]
     colors = ['#E65100', '#F57C00', '#FF9800', '#FFB74D', '#FFE082']
     
@@ -29,7 +29,7 @@ def generate_donut_chart_a():
         at.set_weight('bold')
         at.set_color('#1A1A1A')
         
-    ax.set_title("40 Videoluk Korpus Envanteri Disiplin Dağılımı", fontsize=8.2, fontweight='bold', color='#1B365D', pad=6)
+    ax.set_title("40-Video Corpus Inventory Discipline Distribution", fontsize=8.2, fontweight='bold', color='#1B365D', pad=6)
     
     plt.tight_layout()
     out_path = IMG_DIR / "chart_a_donut.png"
@@ -42,9 +42,9 @@ def generate_donuts_bc():
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.2, 2.6), dpi=300)
     fig.patch.set_facecolor('white')
     
-    # Chart B: Ses Durumu (Diskte Hazır WAV vs Beklemede)
+    # Chart B: Audio Status (On-Disk WAV vs Queued)
     sizes_b = [7, 25]
-    labels_b = ['Diskte (7)', 'Beklemede (25)']
+    labels_b = ['On Disk (7)', 'Queued (25)']
     colors_b = ['#00838F', '#4DD0E1']
     
     wedges1, texts1, autotexts1 = ax1.pie(
@@ -53,11 +53,11 @@ def generate_donuts_bc():
         textprops={'fontsize': 7, 'weight': 'bold'},
         wedgeprops=dict(width=0.45, edgecolor='white', linewidth=1.5)
     )
-    ax1.set_title("Ses Durumu (Chart B)", fontsize=8, fontweight='bold', color='#1B365D')
+    ax1.set_title("Audio Status (Chart B)", fontsize=8, fontweight='bold', color='#1B365D')
     
-    # Chart C: Transkript Durumu (Altın vs Taslak)
+    # Chart C: Transcript Status (Gold vs Draft)
     sizes_c = [7, 25]
-    labels_c = ['Altın (7)', 'Taslak (25)']
+    labels_c = ['Gold (7)', 'Draft (25)']
     colors_c = ['#C2185B', '#F48FB1']
     
     wedges2, texts2, autotexts2 = ax2.pie(
@@ -66,7 +66,7 @@ def generate_donuts_bc():
         textprops={'fontsize': 7, 'weight': 'bold'},
         wedgeprops=dict(width=0.45, edgecolor='white', linewidth=1.5)
     )
-    ax2.set_title("Transkript Durumu (Chart C)", fontsize=8, fontweight='bold', color='#1B365D')
+    ax2.set_title("Transcript Status (Chart C)", fontsize=8, fontweight='bold', color='#1B365D')
     
     plt.tight_layout()
     out_path = IMG_DIR / "chart_bc_donuts.png"

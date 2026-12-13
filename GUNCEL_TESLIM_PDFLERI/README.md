@@ -8,7 +8,7 @@ Bu klasör, bitirme projesi kapsamında derlenmiş en güncel ve resmi teslim PD
 * **Dosya:** [`1_Bogazici_CMPE492_Final_Report_ENG.pdf`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/GUNCEL_TESLIM_PDFLERI/1_Bogazici_CMPE492_Final_Report_ENG.pdf)
 * **Kaynak:** `notes/Boğaziçi_CMPE492_Final_Report.tex`
 * **Format:** Resmi FBE Tez / CMPE 492 Rapor Şablonu (LaTeX)
-* **Kapsam:** TÜBİTAK BİLGEM ASR, Qwen LLM, RAG ve Manim video üretim katmanları, HPC A40 Qwen 3.5-7B deney bulguları, scaling law analizleri, etik değerlendirme ve akademik katkılar.
+* **Kapsam:** TÜBİTAK BİLGEM ASR, Qwen LLM, RAG ve Manim video üretim katmanları, HPC A40 Qwen 2.5/3.5 & EduTerm-14B-DPO deney bulguları, TÜBİTAK Bilge ailesi vs. Kumru-2B kıyaslaması (`Exp 57–58`), anti-sycophancy öğrenci kalibrasyonu (`Exp 56`), scaling law analizleri, etik değerlendirme ve akademik katkılar.
 
 ---
 
@@ -20,11 +20,19 @@ Bu klasör, bitirme projesi kapsamında derlenmiş en güncel ve resmi teslim PD
 
 ---
 
-### 3. Bitirme Projesi Resmi Sunum Posteri (A0 Boyutu)
+### 3. Bitirme Projesi Resmi Sunum Posteri (A0 Boyutu — Yatay)
 * **Dosya:** [`3_Bitirme_Projesi_A0_Sunum_Posteri.pdf`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/GUNCEL_TESLIM_PDFLERI/3_Bitirme_Projesi_A0_Sunum_Posteri.pdf)
-* **Önizleme:** [`notes/Bitirme_Projesi_A0_Posteri_Final-1.png`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/notes/Bitirme_Projesi_A0_Posteri_Final-1.png)
-* **Boyut:** A0 Yatay (1189 x 841 mm) - Profesyonel Konferans / Jüri Sunum Posteri
+* **Kaynak:** `notes/Bitirme_Projesi_A0_Posteri_EN.tex`
+* **Boyut:** A0 Yatay (1189 x 841 mm) - İngilizce 4 sütunlu konferans / jüri sunum posteri
 * **Format:** Beamerposter (LaTeX) - Yüksek çözünürlüklü vektörel şemalar ve renk paleti.
+
+---
+
+### 3b. Bitirme Projesi Resmi Sunum Posteri (A0 Boyutu — Dikey / Portrait)
+* **Dosya:** [`3b_Bitirme_Projesi_A0_Dikey_Sunum_Posteri.pdf`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/GUNCEL_TESLIM_PDFLERI/3b_Bitirme_Projesi_A0_Dikey_Sunum_Posteri.pdf)
+* **Kaynak:** `notes/Bitirme_Projesi_A0_Posteri_Dikey_EN.tex`
+* **Önizleme:** [`notes/poster_dikey_preview.png`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/notes/poster_dikey_preview.png)
+* **Boyut:** A0 Dikey (841 x 1189 mm) - İngilizce 3 sütunlu dikey jüri sunum posteri.
 
 ---
 

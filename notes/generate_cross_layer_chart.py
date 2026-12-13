@@ -63,8 +63,8 @@ def plot_cross_layer_charts(data=None):
 
     # ------------------ PANEL 1: Continuous Quality Curve (WER vs. F1 & Recall) ------------------
     ax1 = axes[0, 0]
-    ax1.plot(tr_wer, tr_f1, color="#DC2626", marker="o", linewidth=2.8, markersize=9, label="LLM Terim Çıkarımı F1-Skoru (%)")
-    ax1.plot(tr_wer, tr_recall, color="#0284C7", marker="s", linewidth=2.2, markersize=8, linestyle="--", label="Terim Yakalama (Recall %)")
+    ax1.plot(tr_wer, tr_f1, color="#DC2626", marker="o", linewidth=2.8, markersize=9, label="LLM Term Extraction F1-Score (%)")
+    ax1.plot(tr_wer, tr_recall, color="#0284C7", marker="s", linewidth=2.2, markersize=8, linestyle="--", label="Term Recall (%)")
 
     # Linear regression fit for dF1 / dWER
     if len(tr_wer) >= 3:
@@ -74,7 +74,7 @@ def plot_cross_layer_charts(data=None):
         x_vals = np.linspace(min(tr_wer), max(tr_wer), 100)
         y_vals = slope * x_vals + intercept
         ax1.plot(x_vals, y_vals, color="#94A3B8", linestyle=":", linewidth=1.8,
-                 label=f"Regresyon Eğilimi (Eğim: {slope:.2f}% F1 / 1% WER)")
+                 label=f"Linear Fit (Slope: {slope:.2f}% F1 / 1% WER)")
 
     for r in tr_results:
         m_label = r.get("asr_label", r.get("asr_model", "")).replace("openai/", "").replace("Whisper ", "")
@@ -85,22 +85,22 @@ def plot_cross_layer_charts(data=None):
         ax1.annotate(m_label, (w_val, f_val), textcoords="offset points",
                      xytext=(0, 10), ha="center", fontsize=8.5, fontweight="bold", color="#1E293B")
 
-    ax1.set_title("(a) Çapraz Katman Hata Yayılım Eğrisi (ASR WER % → LLM Terim F1 %)", fontsize=12, fontweight="bold", pad=12)
-    ax1.set_xlabel("ASR Kelime Hata Oranı (WER %)", fontsize=11)
-    ax1.set_ylabel("LLM Terim Başarımı (%)", fontsize=11)
+    ax1.set_title("(a) Cross-Layer Error Propagation Curve (ASR WER % → LLM Term F1 %)", fontsize=12, fontweight="bold", pad=12)
+    ax1.set_xlabel("ASR Word Error Rate (WER %)", fontsize=11)
+    ax1.set_ylabel("LLM Term Performance (%)", fontsize=11)
     ax1.set_ylim(0, 110)
     ax1.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.9)
     ax1.grid(True, linestyle="--", alpha=0.5)
 
-    # ------------------ PANEL 2: Hallucination Count & Spurious Terms ------------------
+    # ------------------ PANEL 2: Unmatched / Spurious Term Count ------------------
     ax2 = axes[0, 1]
     bar_colors = ["#10B981" if w < 10 else "#F59E0B" if w < 40 else "#EF4444" for w in tr_wer]
     bars = ax2.bar([r.get("asr_label", r.get("asr_model", "")).replace("openai/", "").replace("Whisper ", "") for r in tr_results],
                    tr_hallucinations, color=bar_colors, width=0.55, edgecolor="#0F172A", linewidth=1.2, alpha=0.9)
     for bar, val in zip(bars, tr_hallucinations):
         ax2.text(bar.get_x() + bar.get_width()/2, val + 0.3, str(val), ha="center", va="bottom", fontsize=10, fontweight="bold")
-    ax2.set_title("(b) Akustik Hata Bozulmasına Bağlı Halüsinasyon Terim Sayısı", fontsize=12, fontweight="bold", pad=12)
-    ax2.set_ylabel("Üretilen Halüsinasyon / Hatalı Terim Sayısı", fontsize=11)
+    ax2.set_title("(b) Unmatched / Spurious Terms Under Acoustic Degradation", fontsize=12, fontweight="bold", pad=12)
+    ax2.set_ylabel("Unmatched / Spurious Term Count", fontsize=11)
     ax2.set_ylim(0, max(tr_hallucinations + [5]) + 4)
     ax2.tick_params(axis="x", rotation=25)
     ax2.grid(axis="y", linestyle="--", alpha=0.5)
@@ -117,18 +117,18 @@ def plot_cross_layer_charts(data=None):
     tr_bar_vals = [tr_map.get(m, 0) for m in common_models]
     en_bar_vals = [en_map.get(m, 0) for m in common_models]
 
-    b1 = ax3.bar(x - w/2, tr_bar_vals, width=w, label="Türkçe (TR-1) WER %", color="#E11D48", edgecolor="#0F172A", alpha=0.9)
-    b2 = ax3.bar(x + w/2, en_bar_vals, width=w, label="İngilizce (EN-1) WER %", color="#2563EB", edgecolor="#0F172A", alpha=0.9)
+    b1 = ax3.bar(x - w/2, tr_bar_vals, width=w, label="Turkish (TR-1) WER %", color="#E11D48", edgecolor="#0F172A", alpha=0.9)
+    b2 = ax3.bar(x + w/2, en_bar_vals, width=w, label="English (EN-1) WER %", color="#2563EB", edgecolor="#0F172A", alpha=0.9)
 
     for bar, val in zip(b1, tr_bar_vals):
-        ax3.text(bar.get_x() + bar.get_width()/2, val + 1.5, f"%{val:.1f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
+        ax3.text(bar.get_x() + bar.get_width()/2, val + 1.5, f"{val:.1f}%", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
     for bar, val in zip(b2, en_bar_vals):
-        ax3.text(bar.get_x() + bar.get_width()/2, val + 1.5, f"%{val:.1f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
+        ax3.text(bar.get_x() + bar.get_width()/2, val + 1.5, f"{val:.1f}%", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
 
-    ax3.set_title("(c) Diller Arası Akustik Model Hata Merdiveni (TR vs. EN)", fontsize=12, fontweight="bold", pad=12)
+    ax3.set_title("(c) Cross-Lingual Acoustic Error Ladder (TR-1 vs. EN-1)", fontsize=12, fontweight="bold", pad=12)
     ax3.set_xticks(x)
     ax3.set_xticklabels(common_models, rotation=25, ha="right")
-    ax3.set_ylabel("Kelime Hata Oranı (WER %)", fontsize=11)
+    ax3.set_ylabel("Word Error Rate (WER %)", fontsize=11)
     ax3.set_ylim(0, 105)
     ax3.legend(loc="upper right", frameon=True, facecolor="white")
     ax3.grid(axis="y", linestyle="--", alpha=0.5)
@@ -147,13 +147,13 @@ def plot_cross_layer_charts(data=None):
         ax4.annotate(m_label, (rec_val, prec_val),
                      textcoords="offset points", xytext=(8, -4), fontsize=8.5, fontweight="bold")
 
-    ax4.axvspan(70, 105, color="#10B981", alpha=0.15, label="Yüksek Direnç Bölgesi (WER < %15)")
-    ax4.axvspan(40, 70, color="#F59E0B", alpha=0.15, label="Dönüşüm / Bozulma Bölgesi (%15-50)")
-    ax4.axvspan(0, 40, color="#EF4444", alpha=0.15, label="Kritik Çöküş Bölgesi (WER > %50)")
+    ax4.axvspan(70, 105, color="#10B981", alpha=0.15, label="High Resilience Zone (Recall > 70%)")
+    ax4.axvspan(40, 70, color="#F59E0B", alpha=0.15, label="Transition / Degradation Zone (40–70%)")
+    ax4.axvspan(0, 40, color="#EF4444", alpha=0.15, label="Severe Collapse Zone (Recall < 40%)")
 
-    ax4.set_title("(d) Akustik Bozulma Karşısında LLM Hassasiyet & Direnç Bölgeleri", fontsize=12, fontweight="bold", pad=12)
-    ax4.set_xlabel("Terim Yakalama Duyarlılığı (Recall %)", fontsize=11)
-    ax4.set_ylabel("Terim Doğruluk Oranı (Precision %)", fontsize=11)
+    ax4.set_title("(d) LLM Precision vs. Recall Resilience Under Acoustic Noise", fontsize=12, fontweight="bold", pad=12)
+    ax4.set_xlabel("Term Extraction Recall (%)", fontsize=11)
+    ax4.set_ylabel("Term Extraction Precision (%)", fontsize=11)
     ax4.set_xlim(0, 110)
     ax4.set_ylim(0, 110)
     ax4.legend(loc="lower left", frameon=True, facecolor="white", fontsize=8.5)

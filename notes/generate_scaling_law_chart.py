@@ -27,7 +27,7 @@ CHART_PATH = OUTPUT_DIR / "scaling_law_curve.png"
 
 def plot_scaling_law_charts():
     # Empirical measured metrics from Boğaziçi HPC A40 experiments
-    models = ["0.5B (Edge)", "1.5B (Uç Cihaz)", "7B (Base)", "7B (EduTerm SFT)", "14B (Büyük HPC)"]
+    models = ["0.5B (Edge)", "1.5B (Edge Target)", "7B (Base)", "7B (EduTerm SFT)", "14B (HPC Large)"]
     params = [0.49, 1.54, 7.62, 7.66, 14.77]
     vram = [0.95, 2.90, 14.28, 14.39, 27.74]
     latency = [1.50, 2.25, 4.16, 1.68, 7.11]
@@ -44,23 +44,23 @@ def plot_scaling_law_charts():
     bar_colors = ["#94A3B8", "#38BDF8", "#0284C7", "#10B981", "#6366F1"]
     bars = ax1.bar(models, recall, color=bar_colors, width=0.55, edgecolor="#0F172A", linewidth=1.2, alpha=0.9)
     for bar, val in zip(bars, recall):
-        ax1.text(bar.get_x() + bar.get_width()/2, val + 2.0, f"%{val:.1f}", ha="center", va="bottom", fontsize=10, fontweight="bold")
+        ax1.text(bar.get_x() + bar.get_width()/2, val + 2.0, f"{val:.1f}%", ha="center", va="bottom", fontsize=10, fontweight="bold")
     ax1.plot(models, f1, color="#DC2626", marker="o", linewidth=2.5, markersize=8, label="F1-Score (%)")
-    ax1.set_title("(a) Model Ölçeğine Göre Terim Doğruluğu (Recall & F1)", fontsize=12, fontweight="bold", pad=12)
-    ax1.set_ylabel("Yakalama Başarımı (%)", fontsize=11)
+    ax1.set_title("(a) Term Accuracy Across Model Scales (Recall & F1)", fontsize=12, fontweight="bold", pad=12)
+    ax1.set_ylabel("Extraction Performance (%)", fontsize=11)
     ax1.set_ylim(0, 115)
     ax1.legend(loc="lower right", frameon=True, facecolor="white", framealpha=0.9)
     ax1.grid(axis="y", linestyle="--", alpha=0.5)
 
     # ------------------ PANEL 2: Readability (Ateşman) & CEFR B1 Target ------------------
     ax2 = axes[0, 1]
-    ax2.plot(models, atesman, color="#0284C7", marker="s", linewidth=2.5, markersize=8, label="Ateşman Okunabilirlik İndeksi")
-    ax2.axhspan(50, 70, color="#10B981", alpha=0.18, label="Hedef CEFR B1 Bandı (50-70 Ateşman)")
+    ax2.plot(models, atesman, color="#0284C7", marker="s", linewidth=2.5, markersize=8, label="Atesman Readability Index")
+    ax2.axhspan(50, 70, color="#10B981", alpha=0.18, label="Target CEFR B1 Band (50–70 Atesman)")
     for i, val in enumerate(atesman):
         offset = 2.5 if val < 50 else -4.0
         ax2.annotate(f"{val:.1f}", (models[i], val + offset), ha="center", fontsize=10, fontweight="bold")
-    ax2.set_title("(b) Pedagojik Sadeleştirme: Ateşman Okunabilirlik Seyri", fontsize=12, fontweight="bold", pad=12)
-    ax2.set_ylabel("Ateşman İndeksi (0-100)", fontsize=11)
+    ax2.set_title("(b) Pedagogical Simplification: Atesman Readability Trajectory", fontsize=12, fontweight="bold", pad=12)
+    ax2.set_ylabel("Atesman Index (0–100)", fontsize=11)
     ax2.set_ylim(30, 85)
     ax2.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.9)
     ax2.grid(True, linestyle="--", alpha=0.5)
@@ -70,9 +70,9 @@ def plot_scaling_law_charts():
     bars_vram = ax3.bar(models, vram, color="#F59E0B", width=0.55, edgecolor="#78350F", linewidth=1.2, alpha=0.85)
     for bar, val in zip(bars_vram, vram):
         ax3.text(bar.get_x() + bar.get_width()/2, val + 0.8, f"{val:.2f} GB", ha="center", va="bottom", fontsize=10, fontweight="bold")
-    ax3.axhline(8.0, color="#DC2626", linestyle="--", linewidth=2.0, label="RTX 5060 Laptop Donanım Sınırı (8 GB)")
-    ax3.axhline(48.0, color="#059669", linestyle=":", linewidth=2.0, label="NVIDIA A40 HPC Kümesi Sınırı (48 GB)")
-    ax3.set_title("(c) Donanım Bellek Ayak İzi: Çıkarım Zirve VRAM Tüketimi (BF16)", fontsize=12, fontweight="bold", pad=12)
+    ax3.axhline(8.0, color="#DC2626", linestyle="--", linewidth=2.0, label="RTX 5060 Laptop Hardware Limit (8 GB)")
+    ax3.axhline(48.0, color="#059669", linestyle=":", linewidth=2.0, label="NVIDIA A40 HPC Cluster Limit (48 GB)")
+    ax3.set_title("(c) Hardware Memory Footprint: Peak Inference VRAM (BF16)", fontsize=12, fontweight="bold", pad=12)
     ax3.set_ylabel("Peak VRAM (GB)", fontsize=11)
     ax3.set_ylim(0, 52)
     ax3.legend(loc="upper left", frameon=True, facecolor="white", framealpha=0.9)
@@ -85,9 +85,9 @@ def plot_scaling_law_charts():
         ax4.scatter(latency[i], recall[i], s=250, color=c, edgecolors="#0F172A", linewidth=1.6, zorder=5)
         offset_y = 3.5 if "EduTerm" not in m else -6.0
         ax4.annotate(m, (latency[i], recall[i] + offset_y), ha="center", fontsize=9.5, fontweight="bold")
-    ax4.set_title("(d) Gecikme - Doğruluk Takası (Latency vs Recall Pareto Eğrisi)", fontsize=12, fontweight="bold", pad=12)
-    ax4.set_xlabel("Sorgu Başına Ortalama Çıkarım Süresi (saniye)", fontsize=11)
-    ax4.set_ylabel("Dikey Alan Terim Yakalama Recall (%)", fontsize=11)
+    ax4.set_title("(d) Latency–Accuracy Trade-off (Latency vs. Recall Pareto Curve)", fontsize=12, fontweight="bold", pad=12)
+    ax4.set_xlabel("Mean Inference Time per Query (seconds)", fontsize=11)
+    ax4.set_ylabel("Domain Term Extraction Recall (%)", fontsize=11)
     ax4.set_ylim(30, 108)
     ax4.set_xlim(0.8, 8.0)
     ax4.grid(True, linestyle="--", alpha=0.5)

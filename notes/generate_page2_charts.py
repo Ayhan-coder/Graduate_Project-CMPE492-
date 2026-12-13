@@ -13,7 +13,7 @@ plt.rcParams['font.family'] = 'sans-serif'
 
 def generate_rag_chart():
     """Generate bar chart comparing Baseline Zero-Shot vs RAG-Augmented Extraction matching current artifact."""
-    metrics = ['Hassasiyet (P)', 'Duyarlılık (R)', 'F1 Skoru', 'Halüsinasyon (H)']
+    metrics = ['Precision (P)', 'Recall (R)', 'F1 Score', 'Unmatched (U)']
     baseline = [0.933, 1.000, 0.966, 0.067]
     rag = [1.000, 0.929, 0.963, 0.000]
 
@@ -23,11 +23,11 @@ def generate_rag_chart():
     fig, ax = plt.subplots(figsize=(5.6, 2.7), dpi=300)
     fig.patch.set_facecolor('white')
 
-    rects1 = ax.bar(x - width/2, baseline, width, label='Temel LLM (Kısıtsız)', color='#78909C', edgecolor='white', linewidth=1.2)
-    rects2 = ax.bar(x + width/2, rag, width, label='Hibrit RAG (Kanonik)', color='#00838F', edgecolor='white', linewidth=1.2)
+    rects1 = ax.bar(x - width/2, baseline, width, label='Base LLM (Unconstrained)', color='#78909C', edgecolor='white', linewidth=1.2)
+    rects2 = ax.bar(x + width/2, rag, width, label='Hybrid RAG (Canonical)', color='#00838F', edgecolor='white', linewidth=1.2)
 
-    ax.set_ylabel('Skor (0.0 - 1.0)', fontsize=8, fontweight='bold', color='#1B365D')
-    ax.set_title('RAG Ontolojik Bağlama Karşılaştırması (Sentetik Ön-Test)', fontsize=8.5, fontweight='bold', color='#1B365D', pad=6)
+    ax.set_ylabel('Score (0.0 - 1.0)', fontsize=8, fontweight='bold', color='#1B365D')
+    ax.set_title('RAG Ontological Grounding Comparison (Synthetic Pre-Test)', fontsize=8.5, fontweight='bold', color='#1B365D', pad=6)
     ax.set_xticks(x)
     ax.set_xticklabels(metrics, fontsize=7.5, fontweight='bold')
     ax.legend(fontsize=7.2, loc='upper right', frameon=True, facecolor='#F4F7FB')
@@ -53,7 +53,7 @@ def generate_rag_chart():
 
 def generate_finetune_gain_chart():
     """Generate bar chart comparing Base Qwen 2.5 vs Fine-Tuned Qwen 2.5 Target Projections."""
-    categories = ['Ders Terim\nRecall', 'Terim\nPrecision', 'Genel F1\nSkoru', 'Bloom\nDoğruluğu', 'B1 Uyum\n(Ateşman)']
+    categories = ['Term\nRecall', 'Term\nPrecision', 'Overall\nF1 Score', 'Bloom\nAccuracy', 'B1 Clarity\n(Atesman)']
     base_scores = [0.533, 0.615, 0.571, 0.400, 0.385]
     ft_scores = [0.933, 0.965, 0.949, 0.900, 0.865]
 
@@ -63,11 +63,11 @@ def generate_finetune_gain_chart():
     fig, ax = plt.subplots(figsize=(5.6, 2.9), dpi=300)
     fig.patch.set_facecolor('white')
 
-    rects1 = ax.bar(x - width/2, base_scores, width, label='Qwen 2.5-1.5B (Temel)', color='#78909C', edgecolor='white')
-    rects2 = ax.bar(x + width/2, ft_scores, width, label='Qwen 2.5 (LoRA Projeksiyonu)', color='#2E7D32', edgecolor='white')
+    rects1 = ax.bar(x - width/2, base_scores, width, label='Qwen 2.5-1.5B (Base)', color='#78909C', edgecolor='white')
+    rects2 = ax.bar(x + width/2, ft_scores, width, label='Qwen 2.5 (LoRA Projection)', color='#2E7D32', edgecolor='white')
 
-    ax.set_ylabel('Başarım Oranı', fontsize=8, fontweight='bold', color='#1B365D')
-    ax.set_title('Ders Notları LoRA İnce Ayar Tasarım Projeksiyonu (Dry-Run)', fontsize=8.2, fontweight='bold', color='#1B365D', pad=6)
+    ax.set_ylabel('Performance Ratio', fontsize=8, fontweight='bold', color='#1B365D')
+    ax.set_title('Lecture-Notes LoRA Fine-Tuning Design Projection (Dry-Run)', fontsize=8.2, fontweight='bold', color='#1B365D', pad=6)
     ax.set_xticks(x)
     ax.set_xticklabels(categories, fontsize=7.2, fontweight='bold')
     
@@ -82,7 +82,7 @@ def generate_finetune_gain_chart():
                     textcoords="offset points", ha='center', va='bottom', fontsize=6.5, fontweight='bold', color='#1B5E20')
 
     # Footnote below x-axis to avoid crossing bars
-    fig.text(0.5, 0.02, "* Tasarım Projeksiyonu: RTX 5060 dry-run simülasyonu yapılmış, A100 hedef modelidir",
+    fig.text(0.5, 0.02, "* Design Projection: RTX 5060 dry-run simulation targeting HPC GPU deployment",
              ha='center', fontsize=6, fontstyle='italic', color='#555555')
 
     plt.subplots_adjust(bottom=0.15, top=0.90)

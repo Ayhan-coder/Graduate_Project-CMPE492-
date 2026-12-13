@@ -40,7 +40,7 @@ class StaticFilesServingTests(unittest.TestCase):
         res = client.get("/poster")
         self.assertEqual(res.status_code, 200)
         self.assertIn("text/html", res.headers.get("content-type", ""))
-        self.assertIn("A3 Akademik Poster Sunumu", res.text)
+        self.assertIn("A3 Academic Poster Presentation", res.text)
 
     def test_download_poster_pdf(self):
         res = client.get("/api/download/poster-pdf")
