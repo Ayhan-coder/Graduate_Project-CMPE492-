@@ -4,11 +4,19 @@ Bu klasör, bitirme projesi kapsamında derlenmiş en güncel ve resmi teslim PD
 
 ---
 
-### 1. Boğaziçi Üniversitesi CMPE 492 Resmi Bitirme Tezi Raporu (İngilizce)
+### 1. Boğaziçi Üniversitesi CMPE 492 Resmi Bitirme Tezi Raporu — Tam Arşiv (153 Sayfa, İngilizce)
 * **Dosya:** [`1_Bogazici_CMPE492_Final_Report_ENG.pdf`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/GUNCEL_TESLIM_PDFLERI/1_Bogazici_CMPE492_Final_Report_ENG.pdf)
 * **Kaynak:** `notes/Boğaziçi_CMPE492_Final_Report.tex`
 * **Format:** Resmi FBE Tez / CMPE 492 Rapor Şablonu (LaTeX)
-* **Kapsam:** TÜBİTAK BİLGEM ASR, Qwen LLM, RAG ve Manim video üretim katmanları, HPC A40 Qwen 2.5/3.5 & EduTerm-14B-DPO deney bulguları, TÜBİTAK Bilge ailesi vs. Kumru-2B kıyaslaması (`Exp 57–58`), anti-sycophancy öğrenci kalibrasyonu (`Exp 56`), scaling law analizleri, etik değerlendirme ve akademik katkılar.
+* **Kapsam:** Tüm 58 bireysel HPC Slurm deneyini, ham tabloları, prompt şablonlarını ve SHA-256 doğrulama kayıtlarını içeren kapsamlı arşiv.
+
+---
+
+### 1b. Boğaziçi Üniversitesi CMPE 492 Resmi Final Raporu — Kırpılmış / Özet Sürüm (37 Sayfa, İngilizce)
+* **Dosya:** [`1b_Bogazici_CMPE492_Final_Report_Concise_ENG.pdf`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/GUNCEL_TESLIM_PDFLERI/1b_Bogazici_CMPE492_Final_Report_Concise_ENG.pdf)
+* **Kaynak:** `notes/Boğaziçi_CMPE492_Final_Report_Concise.tex`
+* **Format:** Resmi FBE Tez / CMPE 492 Rapor Şablonu (LaTeX — 37 sayfa)
+* **Kapsam:** Danışman talebi doğrultusunda 35–40 sayfa aralığına indirilmiş; 9 zorunlu bölümün tamamını, temel grafikleri, `EduTerm-14B-dpo_v6`, `7B+14B` kaskad, `TÜBİTAK Bilge vs. Kumru-2B` (`Exp 57–58`), `Exp 56` öğrenci kalibrasyonu ve `N=49` gerçek insan değerlendirmesini içeren teslim sürümü.
 
 ---
 

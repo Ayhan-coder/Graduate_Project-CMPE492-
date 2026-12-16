@@ -155,7 +155,7 @@
   \begin{block}{HPC SCALING LAW, DPO \& HYBRID CASCADE}
     \begin{itemize}
       \item \textbf{Scaling Law ($0.5\text{B} \to 14\text{B}$, Job \texttt{33611}):} Recall scales from $14.6\%$ (0.5B) to $85.4\%$ / $75.2\%$ $F_1$ (14B); \texttt{14B-dpo\_v6} achieved \textbf{95.83\%} adversarial RAG faithfulness ($+12.5$\,pp over 33B Nanbeige) and $100\%$ JSON validity on 146 gold terms.
-      \item \textbf{Hybrid 7B + 14B Cascade (Job \texttt{37176}):} 7B-NF4 gatekeeper ($5.45\text{\,GB}$, $170\text{\,ms}$) reached \textbf{97.92\%} multi-turn attack deflection and saved \textbf{63.96\%} cloud GPU time.
+      \item \textbf{Hybrid Cascade \& mmBERT Gatekeeper:} 7B+14B reached \textbf{97.92\%} multi-turn deflection ($-63.96\%$ GPU, \texttt{37176}); \texttt{mmBERT-base} (\texttt{37347}) cut latency $13.5\times$ (\textbf{12.6\,ms}, $2.35\text{\,GB}$) at \textbf{96.3\%} $F_1$ ($0\%$ FPR).
       \item \textbf{Sovereign TR Models (\texttt{37262/64}):} \texttt{Bilge-27B} ($16.1\text{\,GB}$) hit \textbf{91.67\%} RAG \& \textbf{100\%} TR$\leftrightarrow$EN translation ($29.38\%$ ATE $F_1$); \texttt{Kumru-2B} ($77.08\%$ RAG, $62.1\text{\,tok/s}$) beat \texttt{Bilge-9B-base} ($56.25\%$).
     \end{itemize}
 

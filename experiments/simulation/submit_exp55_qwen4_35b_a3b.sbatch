@@ -23,7 +23,7 @@ mkdir -p /tmp/uv_pkg_exp55
 pip install --no-cache-dir --target=/tmp/uv_pkg_exp55 uv
 PYTHONPATH=/tmp/uv_pkg_exp55 python3 -m uv venv --python 3.11 /tmp/venv311_exp55
 PYTHONPATH=/tmp/uv_pkg_exp55 python3 -m uv pip install --python /tmp/venv311_exp55/bin/python --no-cache --index-url https://download.pytorch.org/whl/cu124 torch==2.6.0
-PYTHONPATH=/tmp/uv_pkg_exp55 python3 -m uv pip install --python /tmp/venv311_exp55/bin/python --no-cache "numpy<2" "transformers>=5.27.0" huggingface-hub tokenizers safetensors accelerate bitsandbytes peft soxr scipy tiktoken setuptools
+PYTHONPATH=/tmp/uv_pkg_exp55 python3 -m uv pip install --python /tmp/venv311_exp55/bin/python --no-cache "numpy<2" "transformers>=5.27.0" huggingface-hub tokenizers safetensors accelerate bitsandbytes peft soxr scipy tiktoken xgrammar setuptools
 
 cd /users/ali.gunder/eduterm-hybrid-sim
 /tmp/venv311_exp55/bin/python -u -c "import torch, transformers, bitsandbytes, peft, tiktoken; print('PREFLIGHT:', torch.__version__, 'cuda=', torch.cuda.is_available(), 'tf=', transformers.__version__); assert torch.cuda.is_available()"
