@@ -38,7 +38,7 @@ Bu klasör, bitirme projesi kapsamında derlenmiş en güncel ve resmi teslim PD
 
 ### 3b. Bitirme Projesi Resmi Sunum Posteri (A0 Boyutu — Dikey / Portrait)
 * **Dosya:** [`3b_Bitirme_Projesi_A0_Dikey_Sunum_Posteri.pdf`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/GUNCEL_TESLIM_PDFLERI/3b_Bitirme_Projesi_A0_Dikey_Sunum_Posteri.pdf)
-* **Kaynak:** `notes/Bitirme_Projesi_A0_Posteri_Dikey_EN.tex`
+* **Kaynak:** `notes/generate_a0_portrait.py` (Python ve ReportLab, Windows Segoe UI yazı tipleri)
 * **Önizleme:** [`notes/poster_dikey_preview.png`](file:///c:/Users/Slayer/Desktop/Bitirme%20Projesi/notes/poster_dikey_preview.png)
 * **Boyut:** A0 Dikey (841 x 1189 mm) - İngilizce 3 sütunlu dikey jüri sunum posteri.
 

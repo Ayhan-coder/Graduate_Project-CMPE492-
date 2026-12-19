@@ -50,6 +50,22 @@ def generateStudioNetwork = tasks.register('generateStudioNetwork') {
     }
 }
 
+def evrenApiKey = ''
+def evrenBaseUrl = 'https://evren-llmapi.ssyz.org.tr/v1'
+[file('../../../experiments/.env'), file('../../../.env')].each { envFile ->
+    if (envFile.isFile()) {
+        envFile.readLines('UTF-8').each { line ->
+            def s = line.trim()
+            if (s.startsWith('EVREN_API_KEY=') && !evrenApiKey) {
+                evrenApiKey = s.substring('EVREN_API_KEY='.length()).trim().replaceAll('^["\']|["\']$', '')
+            } else if (s.startsWith('EVREN_BASE_URL=')) {
+                def u = s.substring('EVREN_BASE_URL='.length()).trim().replaceAll('^["\']|["\']$', '')
+                if (u) evrenBaseUrl = u
+            }
+        }
+    }
+}
+
 android {
     namespace 'edu.boun.cmpe492.edutermstudio'
     compileSdk 36
@@ -58,9 +74,11 @@ android {
         applicationId 'edu.boun.cmpe492.edutermstudio'
         minSdk 24
         targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        versionCode 4
+        versionName '2.1-evren'
         buildConfigField 'String', 'PHONE_STUDIO_URL', phoneHost ? '"https://' + phoneHost + ':' + phonePort + '/"' : '""'
+        buildConfigField 'String', 'EVREN_API_KEY', '"' + evrenApiKey.replace('\\', '\\\\').replace('"', '\\"') + '"'
+        buildConfigField 'String', 'EVREN_BASE_URL', '"' + evrenBaseUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
     buildFeatures { buildConfig true }
