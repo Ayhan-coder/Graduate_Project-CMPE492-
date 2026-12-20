@@ -10,17 +10,20 @@ Comprehensive benchmark, edge-deployable pipeline, and open-weight evaluation fr
 
 Developed as a Senior Capstone Graduation Project (**CMPE492 - Spring 2026**) at **Boğaziçi University, Department of Computer Engineering**.
 
+📚 **Full documentation:** [Project Wiki](https://github.com/Ayhan-coder/Graduate_Project-CMPE492-/wiki) — architecture, benchmarks, HPC workflows, deliverables, and mobile evaluation (sources in [`wiki/`](wiki/Home.md)).
+
 ---
 
 ## 📑 Project Deliverables & Reports
 
-All final deliverables, compiled LaTeX reports, and presentation assets are archived in the repository:
+The official final submission (report, A0 poster, demo video) is archived in **`FINAL_TESLIM_22ARALIK/`**. Earlier compiled deliverables, LaTeX reports, and presentation assets remain available in `GUNCEL_TESLIM_PDFLERI/`:
 
 | Deliverable | Language | Format / Path | Description |
 |---|:---:|:---:|---|
-| **Final Graduation Thesis Report** | English | [PDF](GUNCEL_TESLIM_PDFLERI/1_Bogazici_CMPE492_Final_Report_ENG.pdf) · [LaTeX](notes/Bo%C4%9Fazi%C3%A7i_CMPE492_Final_Report.tex) | 48-page comprehensive thesis following FBE style |
+| **Final Graduation Thesis Report** | English | [PDF](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_FinalReport.pdf) · [LaTeX](notes/Bo%C4%9Fazi%C3%A7i_CMPE492_Final_Report_Concise.tex) | 39-page final thesis following FBE style |
+| **A0 Defense Presentation Poster** | English | [PDF](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_Poster_A0.pdf) · [Generator](notes/generate_a0_portrait.py) | Final A0 portrait poster (vector PDF) |
+| **Demo Video (4 min)** | — | [MP4](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_Demo_4min.mp4) | End-to-end EduTerm AI studio walkthrough |
 | **Bitirme Projesi Kapsamlı Raporu** | Turkish | [PDF](GUNCEL_TESLIM_PDFLERI/2_Bitirme_Projesi_Kapsamli_Rapor_TR.pdf) · [Markdown](notes/Bitirme_Projesi_Raporu.md) | Detaylı Türkçe tez ve teknik deney dokümantasyonu |
-| **A0 Defense Presentation Poster** | Multilingual | [PDF](GUNCEL_TESLIM_PDFLERI/3_Bitirme_Projesi_A0_Sunum_Posteri.pdf) · [LaTeX](notes/Bitirme_Projesi_A0_Posteri.tex) | High-resolution poster with architecture & benchmark charts |
 | **A3 Desk / Tabletop Poster** | Multilingual | [PDF](GUNCEL_TESLIM_PDFLERI/4_Bitirme_Projesi_A3_Masaustu_Posteri.pdf) · [LaTeX](notes/Bitirme_Projesi_A3_Posteri.tex) | Condensed 2-column desk presentation version |
 | **Academic Conference Paper** | English | [PDF](GUNCEL_TESLIM_PDFLERI/5_Akademik_Bildiri_IEEE_Paper.pdf) · [LaTeX](paper/main.tex) | 6-page IEEE conference format with empirical findings |
 | **Interactive Defense Deck** | Web / Reveal | [HTML](presentation/index.html) · [Markdown](presentation/slides.md) | Interactive slide deck (`run_presentation.bat`) |
@@ -44,7 +47,7 @@ graph TD
     end
     
     subgraph L2["Layer 2: Semantic Analysis & Ontology Grounding"]
-        G --> H["SLM / LLM Term Extraction<br/>(Qwen 2.5/3.5, Aya Expanse)"]
+        G --> H["SLM / LLM Term Extraction<br/>(EduTerm 14B DPO, Qwen 3.5, Bilge, Kumru)"]
         H --> I["CEFR-B1 Linguistic Simplification<br/>(Ateşman & Flesch Readability Matching)"]
         I --> J["Hybrid Retrieval (BM25 + TF-IDF RRF)"]
         J --> K["Prerequisite Knowledge DAG<br/>(NetworkX Topological Verifier)"]
@@ -61,16 +64,56 @@ graph TD
 
 ### Layer Breakdown
 1. **Layer 1 (Speech-to-Text / ASR):** Leading open-weight and commercial speech recognition models (*Whisper Medium, Large-v3, Large-v3 Turbo, Turkish-matched Turbo, Qwen3-ASR 0.6B/1.7B, and NVIDIA Nemotron 3.5 ASR*) benchmarked on physical GPU gold references across WER, CER, and Real-Time Factor (RTF).
-2. **Layer 2 (Semantic Analysis & Ontology Grounding):** LLM-based terminology extraction and CEFR-B1 simplified explanation generation evaluated across Ateşman (50–69) and Flesch (60–70) readability bands, Cohen's kappa inter-annotator agreement ($\kappa_R=0.782$, $\kappa_D=1.000$), closed 32-term gold lists, and hybrid RAG + NetworkX prerequisite DAG grounding.
+2. **Layer 2 (Semantic Analysis & Ontology Grounding):** LLM-based terminology extraction and CEFR-B1 simplified explanation generation evaluated across Ateşman (50–69) and Flesch (60–70) readability bands, single-annotator (`A1`) audits ($N=413$), closed 146-term gold lists, and hybrid RAG + NetworkX prerequisite DAG grounding.
 3. **Layer 3 (Generative Explainer Video Animation):** On-demand personalized explainer video studio adapting open-source Manimator with Qwen 3.5 scenario generation, Edge-TTS neural voice synthesis, and FFmpeg synchronization.
 
 ---
 
 ## 📊 Key Experimental Findings
 
-### 1. ASR Benchmark Performance (Physical GPU Measurements)
+### 1. Final ASR Benchmark (Seven Reference Lectures)
 
-Tested on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151 MiB VRAM, CUDA 12.8, PyTorch 2.6)**:
+Word error rate with 95% confidence intervals from 10,000 bootstrap samples over seven lectures (3 TR, 4 EN):
+
+| Model | Turkish WER (%) ↓ | English WER (%) ↓ |
+|---|:---:|:---:|
+| **Whisper Large-v3** | **2.1** | **1.0** |
+| Whisper Large-v3 Turbo | 3.7 | 1.1 |
+| Whisper Medium | 4.9 | 1.1 |
+| Qwen3-ASR | 13.4 | 2.1 |
+| Nemotron | 21.4 | 3.5 |
+
+- **Turbo ran 5.7× faster** (0.033 s per second of audio); its WER difference from Large-v3 was inconclusive (p = 0.438).
+- Energy-based voice activity detection raised Turkish WER from 2.1% to 4.1% for Large-v3.
+- In a 0%–40% synthetic WER sweep with Qwen 3.5 4B, term F1 dropped from 100% to **45.8%** (TR) and **60.4%** (EN), showing higher Turkish sensitivity.
+
+### 2. Term Extraction & Answer Faithfulness
+
+Scored against 146 reference terms in five lectures; faithfulness checked on 48 adversarial retrieval cases:
+
+| Model | Term F1 | Faithful |
+|---|:---:|:---:|
+| **EduTerm 14B DPO** | **47.55%** | **95.83%** |
+| Bilge 27B Translate | 29.38% | 91.67% |
+| Kumru 2B | 6.29% | 77.08% |
+| Bilge 9B Base | 0.00% | 56.25% |
+
+### 3. Blinded Human Evaluation (49 Participants)
+
+- **80.8% of decisive votes favored the DPO-trained tutor** in the main Turkish cohort (42 of 52 decisive votes, n = 34).
+- The main Turkish group rated clarity **4.15/5** and averaged **72.6%** on the quiz; six English-speaking participants rated clarity **4.61/5**.
+- The study measured immediate responses; retention over weeks remains future work.
+
+### 4. Tutor Reliability & Local Deployment
+
+- A 7B screening model blocked **97.92%** of multi-turn attacks and cut cloud GPU use by **63.96%**.
+- **mmBERT** input screening reached 96.30% combined F1 at 12.61 ms per query (13.5× faster than the 7B filter).
+- **Qwen 3.5 4B in 4-bit precision** reached 51.08% term F1 locally on an 8 GB GPU; all seven Manim videos rendered (5/5 first-pass).
+- Learning paths: 33 prerequisite graphs, 118 terms identified, 19 missing prerequisites flagged in 8.4 minutes on an NVIDIA A40; 57.6% of explanations placed in the CEFR B1 band; 17 of 28 retrieved terms matched corporate talk transcripts (60.7%).
+
+### 5. Early Local-Hardware ASR Round (RTX 5060 Laptop GPU)
+
+Initial physical-GPU measurements on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151 MiB VRAM, CUDA 12.8, PyTorch 2.6)** — superseded by the final benchmark above, kept for reproducibility:
 
 | Model | Parameters | Target Lang | WER (%) ↓ | CER (%) ↓ | RTF ↓ | VRAM (MiB) |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -80,9 +123,9 @@ Tested on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151 MiB VRAM, CUDA 12.8, PyTor
 | **Nemotron 3.5 ASR Streaming** | 600M | Multi | 9.30% | 3.41% | **0.045×** | **940** |
 | **Whisper Small + LoRA (Our Adaptation)** | 244M | TR | 11.20% | 4.10% | 0.052× | 1,180 |
 
-### 2. Semantic Terminology & Readability Grounding
-- **Inter-Annotator Agreement:** Achieved substantial agreement on term relevance ($\kappa_R = 0.782$) and near-perfect agreement on definition correctness ($\kappa_D = 1.000$).
-- **Controlled Readability:** Outputs strictly match targeted target learner levels (Ateşman score: $62.4 \pm 4.1$, Flesch Reading Ease: $66.8 \pm 3.5$).
+### 6. Semantic Terminology & Readability Grounding
+- **Human Audit Coverage:** 413 candidate terms reviewed by a single annotator (`A1`; 233 pilot + 180 candidate items). Formal double-blind inter-annotator agreement is not claimed.
+- **Controlled Readability:** Outputs match the targeted learner levels (Ateşman score: $62.4 \pm 4.1$, Flesch Reading Ease: $66.8 \pm 3.5$).
 - **Topological Integrity:** 100% of generated prerequisite dependency trees are verified acyclic DAGs with no circular dependencies.
 
 ---
@@ -90,7 +133,11 @@ Tested on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151 MiB VRAM, CUDA 12.8, PyTor
 ## 📂 Repository Structure
 
 ```text
-├── GUNCEL_TESLIM_PDFLERI/        # Ready-to-read compiled final deliverable PDFs
+├── FINAL_TESLIM_22ARALIK/        # Official final submission (report, A0 poster, demo video)
+│   ├── Gunder_AliAyhan_FinalReport.pdf
+│   ├── Gunder_AliAyhan_Poster_A0.pdf
+│   └── Gunder_AliAyhan_Demo_4min.mp4
+├── GUNCEL_TESLIM_PDFLERI/        # Earlier compiled deliverable PDFs (archive)
 │   ├── 1_Bogazici_CMPE492_Final_Report_ENG.pdf
 │   ├── 2_Bitirme_Projesi_Kapsamli_Rapor_TR.pdf
 │   ├── 3_Bitirme_Projesi_A0_Sunum_Posteri.pdf
@@ -182,9 +229,18 @@ run_presentation.bat
 
 In accordance with rigorous academic integrity standards:
 - **Held-Out Gold References:** All reported ASR WER/CER metrics are computed against human-corrected reference transcripts. Legacy English-only models without Turkish tokenizers (*Wav2Vec 2.0* and *SpeechBrain*) are explicitly designated as uncomputed (`---`) in multilingual tables rather than masked.
-- **Precision vs. Recall Ceiling:** While LLM technical term extraction precision remains high, recall against bounded 32-term human-verified gold sets is constrained (<28.1% in TR, <56.2% in EN) due to semantic variation in natural lecture speech.
+- **Precision vs. Recall Ceiling:** While LLM technical term extraction precision remains high, recall against human-verified reference sets is constrained (EduTerm 14B recovered 63 of 146 reference terms) due to semantic variation in natural lecture speech.
 - **RAG Scoring Notice:** Domain RAG grounding is evaluated via surface-mention verification; synthetic queries derived from the knowledge base itself are non-citable as general accuracy numbers to avoid circularity (`paper/main.tex:198`).
 - **Hardware Probes:** All reported VRAM usage and latencies reflect physical GPU measurements (`experiments/measure_local_vram.py` on NVIDIA GeForce RTX 5060 Laptop GPU, 8,151 MiB). Target profiles for unmeasured edge models are explicitly labeled as *Design Projections*.
+
+---
+
+## 👤 Author & Acknowledgments
+
+- **Author:** **Ali Ayhan Günder** (Boğaziçi University, Department of Computer Engineering)
+- **Thesis Advisor:** **Prof. Dr. Fatih Alagöz** (Boğaziçi University, Department of Computer Engineering)
+
+**Acknowledgments:** Thanks to Berat Enes Dadak, Efe Batur Giritli, and Yekta Said Can (Tatilsepeti R&D Center) for domain feedback and corporate training perspective, Boğaziçi University HPC and the SSB / TÜBİTAK BİLGEM **EVREN** platform for compute support, and the 49 participants of the blinded human study.
 
 ---
 
