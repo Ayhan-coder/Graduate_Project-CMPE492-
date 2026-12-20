@@ -131,11 +131,10 @@ def masthead():
         if radius >= 17:
             circle(x, y, radius*.38, WHITE)
     rect(0, 588, W, 133, BLUE)
-    text(M, 642, "Ali Ayhan Günder¹   ·   Berat Enes Dadak²   ·   Efe Batur Giritli²   ·   Yekta Said Can²",
-         34, "Bold", WHITE, limit=1540)
-    text(M, 690, "¹ Boğaziçi University, Computer Engineering        ² Tatilsepeti R&D Center", 27, "Body", WHITE)
+    text(M, 642, "Ali Ayhan Günder", 40, "Bold", WHITE, limit=1540)
+    text(M, 690, "Department of Computer Engineering, Boğaziçi University", 27, "Body", WHITE)
     text(W-M, 640, "THESIS ADVISOR", 22, "Bold", "#D4F4FF", "right")
-    text(W-M, 689, "Prof. Dr. Fatih Alagöz¹", 33, "Semi", WHITE, "right")
+    text(W-M, 689, "Prof. Dr. Fatih Alagöz", 34, "Semi", WHITE, "right")
 
 
 def workflow():
@@ -220,25 +219,27 @@ def asr():
 def propagation():
     x=RIGHT
     heading(x,1200,"Errors across stages")
-    paragraph(x,1285,"How much does transcription quality affect term extraction? We tested six Whisper variants and a reference transcript on two lectures.",bottom=1434)
-    # Measured cross_layer_measured_report.json, TR-1 and EN-1.
-    text(x,1430,"Term F1 (%) by input transcript",25,"Semi",MUTED)
-    data=[("Reference",19.67,23.26),("Large-v3",0,21.74),("Turbo",5.26,23.26),
-          ("Medium",0,20.83),("Small",8.89,20.83),("Base",8.51,20.83),("Tiny",8.82,20.83)]
+    paragraph(x,1285,"How much does transcription quality affect term extraction? We evaluated five ASR systems with Qwen 3.5 4B on two gold lectures.",bottom=1434)
+    # Verified cross_layer_curve.json (Qwen/Qwen3.5-4B), TR-1 and EN-1.
+    text(x,1430,"Term F1 (%) by ASR transcript",25,"Semi",MUTED)
+    data=[("Large-v3",36.36,67.92),("Turbo",35.00,65.38),("Medium",33.33,56.52),
+          ("Qwen3-ASR",23.81,64.00),("Nemotron",43.90,58.33)]
     for j,(label,color) in enumerate([("TR-1",BLUE),("EN-1",TEAL)]):
         text(x+CW-87+j*87,1430,label,21,"Bold",color,"right")
+    start=x+155
+    for tick in (0,25,50,75):
+        xx=start+tick*4.2
+        line(xx,1452,xx,1676,LINE,1.5)
+        text(xx,1702,str(tick),20,"Semi",MUTED,"center")
     for i,(label,tr,en) in enumerate(data):
-        y=1475+i*36
+        y=1476+i*45
         text(x,y,label,22,"Semi")
-        start=x+155
-        line(start,y-7,start+335,y-7,"#E6EFF5",2)
-        line(start+tr*13.4,y-7,start+en*13.4,y-7,"#93BECF",4)
+        line(start+tr*4.2,y-7,start+en*4.2,y-7,"#93BECF",4)
         for j,(value,color) in enumerate([(tr,BLUE),(en,TEAL)]):
-            circle(start+value*13.4,y-7,7,color)
-            text(x+CW-87+j*87,y,f"{value:.2f}",22,"Semi",color,"right")
-    annotation(x,1741,"The effect varied by lecture",
-               "A 5-point rise in WER corresponded to a fitted F1 drop of 0.11 points in Turkish and 1.23 in English. "
-               "WER explained just 1% and 17% of the variation in F1, respectively.",1940)
+            circle(start+value*4.2,y-7,7,color)
+            text(x+CW-87+j*87,y,f"{value:.1f}",22,"Semi",color,"right")
+    annotation(x,1741,"Controlled WER degradation",
+               "In a 0%–40% synthetic WER sweep with Qwen 3.5 4B, term F1 dropped from 100% to <b>45.8%</b> in Turkish and <b>60.4%</b> in English, showing higher Turkish sensitivity.",1940)
 
 
 def models():
@@ -335,12 +336,15 @@ def study():
 
 
 def footer():
-    text(M,3174,"Learning paths and grounding",30,"Bold",BLUE)
-    paragraph(M,3192,"The system built 33 prerequisite graphs. Its readability test placed 57.6% of explanations in the CEFR B1 band. Across eight corporate talks, 17 of 28 retrieved terms matched the transcript (60.7%).",
-              1070,24,30,bottom=3304)
-    text(MID+380,3174,"References and support",30,"Bold",BLUE)
-    paragraph(MID+380,3192,"Bloom (1984), Educational Researcher. Radford et al. (2023), ICML. Rafailov et al. (2023), NeurIPS. Computing support came from Boğaziçi University HPC, the SSB / TÜBİTAK BİLGEM EVREN platform and Tatilsepeti R&amp;D.",
-              W-M-MID-380,23,30,bottom=3304)
+    text(LEFT,3168,"Learning paths and grounding",28,"Bold",BLUE,limit=CW)
+    paragraph(LEFT,3182,"Built 33 prerequisite DAGs; 57.6% of explanations met CEFR B1 readability, and 17/28 retrieved terms matched corporate talks (60.7%).",
+              CW,21,27,bottom=3304)
+    text(MID,3168,"References and support",28,"Bold",BLUE,limit=CW)
+    paragraph(MID,3182,"Bloom (1984); Radford et al. (2023); Rafailov et al. (2023). Compute support from Boğaziçi University HPC and the SSB / TÜBİTAK BİLGEM EVREN AI platform.",
+              CW,21,27,bottom=3304)
+    text(RIGHT,3168,"Conclusion & Future Work",28,"Bold",TEAL,limit=CW)
+    paragraph(RIGHT,3182,"EduTerm AI delivers reliable bilingual ASR, DPO tutoring (80.8% preference), and DAGs even on 8 GB GPUs. Future work will measure long-term course retention and expand live mobile tutoring.",
+              CW,21,27,bottom=3304)
     rect(0,3310,W,H-3310,BLUE)
     text(M,3350,"Ali Ayhan Günder    /    gunderaliayhan@gmail.com",24,"Semi",WHITE)
     text(W-M,3350,"Boğaziçi University    /    Computer Engineering    /    CMPE 492",24,"Semi",WHITE,"right")
@@ -351,7 +355,7 @@ def build():
     pdf = canvas.Canvas(str(OUTPUT), pagesize=A0, pageCompression=1)
     pdf.setCreator("EduTerm AI / CMPE 492")
     pdf.setTitle("EduTerm AI | Mapping technical terms and prerequisites in Turkish and English lectures")
-    pdf.setAuthor("Ali Ayhan Günder, Berat Enes Dadak, Efe Batur Giritli, Yekta Said Can")
+    pdf.setAuthor("Ali Ayhan Günder")
     pdf.setSubject("Boğaziçi University | CMPE 492 | 2026 | A0 portrait")
     masthead()
     workflow()
