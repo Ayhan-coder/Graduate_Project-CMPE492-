@@ -31,14 +31,13 @@
 \author{
 Ali Ayhan G{\"{u}}nder \\ \\
 Advisor: \\
-Prof. Fatih Alag{\"{o}}z
+Prof.\ Dr.\ Fatih Alag{\"{o}}z
 }
 \date{December 2026}
 \maketitle
 
 \pagenumbering{roman}
 \chapter*{ACKNOWLEDGMENTS}
-\addcontentsline{toc}{chapter}{ACKNOWLEDGMENTS}
 I would like to express my deepest gratitude to my thesis advisor, \textbf{Prof.\ Dr.\ Fatih Alag{\"{o}}z}, for his continuous guidance, constructive feedback, and academic mentorship throughout this CMPE~492 graduation project at Bo\u{g}azi\c{c}i University.
 
 I am also sincerely grateful to \textbf{Berat Enes Dadak}, \textbf{Efe Batur Giritli}, and \textbf{Yekta Said Can} (Tatilsepeti R\&D Center) for their valuable domain feedback, corporate training perspective, and collegial support during the project.
@@ -49,7 +48,7 @@ Finally, I thank the Bo\u{g}azi\c{c}i University High-Performance Computing (HPC
 \begin{abstract}
 Specialized university lectures and corporate technical trainings routinely introduce dense domain terminology without foundational scaffolding, creating a steep comprehension barrier for novice learners. This graduation thesis presents the design, implementation, and empirical evaluation of \textbf{EduTerm AI}, a multilingual (Turkish and English) three-layer educational scaffolding pipeline combining: (1)~Automatic Speech Recognition (ASR), (2)~Large Language Model (LLM) terminology extraction, Hybrid Retrieval-Augmented Generation (BM25 + TF--IDF cosine similarity via Reciprocal Rank Fusion), prerequisite Directed Acyclic Graph (DAG) modeling, and Direct Preference Optimization (DPO) Socratic tutoring with Semantic Defense-in-Depth, and (3)~programmatic pedagogical animation via Manim Community and neural narration.
 
-Across our gold lecture benchmark ($n=7$, extended to $n=8$ under controlled AWGN noise sweeps), \texttt{openai/whisper-large-v3-turbo} achieves $3.7\%$ Turkish / $1.1\%$ English WER at $\text{RTF}=0.033$ ($5.7\times$ faster than \texttt{whisper-large-v3} with no statistically significant WER gap, $p=0.438$). On Bo\u{g}azi\c{c}i HPC (NVIDIA A40 48\,GB), our multi-domain \texttt{EduTerm-14B-dpo\_v6} reaches $95.83\%$ adversarial Turkish RAG faithfulness ($+12.50$\,pp over 33B \texttt{Nanbeige4.3-33B} at half the VRAM) and $47.55\%$ closed-gold ATE micro-$F_1$ ($100\%$ JSON validity). Pairing a $5.45\text{\,GB}$ / $170\text{\,ms}$ \texttt{7B-NF4} edge semantic gatekeeper with \texttt{14B-dpo\_v6} in an early-exit hybrid cascade achieves $97.92\%$ multi-turn bilingual attack deflection while cutting cloud GPU compute by $63.96\%$ (Job~\texttt{37176}). We further benchmark newly released sovereign Turkish checkpoints (\texttt{Bilge-gemma3-27b-translate}, \texttt{Bilge-9B-base}, \texttt{Bilge-embedding-1B}, and \texttt{Kumru-2B}), showing that \texttt{Bilge-27B} reaches $91.67\%$ RAG faithfulness and $100\%$ TR$\leftrightarrow$EN academic translation accuracy while \texttt{EduTerm-14B-dpo\_v6} retains the best overall accuracy-to-VRAM frontier. Finally, in a blinded human study across $N=49$ real participants in three independent cohorts ($N=34$ compact Turkish, $N=9$ legacy Turkish, $N=6$ compact English), learners rated concept explanations $4.15/5.0$ in clarity ($72.6\%$ quiz accuracy) and significantly preferred \texttt{onpolicy\_dpo\_v2} over \texttt{task\_separated\_hybrid} ($42$--$10$, $80.8\%$, exact sign test $p=0.0000091$ in $N=34$; $18$--$7$, $p=0.0433$ in $N=9$). This concise final report synthesizes the complete architecture, core empirical results, and human evaluation; the full 153-page experimental archive containing all 59 individual Slurm job logs is preserved separately.
+Across our gold lecture benchmark ($n=7$, extended to $n=8$ under controlled AWGN noise sweeps), \texttt{openai/whisper-large-v3-turbo} achieves $3.7\%$ Turkish / $1.1\%$ English WER at $\text{RTF}=0.033$ ($5.7\times$ faster than \texttt{whisper-large-v3} with no statistically significant WER gap, $p=0.438$). On Bo\u{g}azi\c{c}i HPC (NVIDIA A40 48\,GB), our multi-domain \texttt{EduTerm-14B-dpo\_v6} reaches $95.83\%$ adversarial Turkish RAG faithfulness ($+12.50$\,pp over 33B \texttt{Nanbeige4.3-33B} at half the VRAM) and $47.55\%$ closed-gold ATE micro-$F_1$ ($100\%$ JSON validity). Pairing a $5.45\text{\,GB}$ / $170\text{\,ms}$ \texttt{7B-NF4} edge semantic gatekeeper with \texttt{14B-dpo\_v6} in an early-exit hybrid cascade achieves $97.92\%$ multi-turn bilingual attack deflection while cutting cloud GPU compute by $63.96\%$ (Job~\texttt{37176}). We further benchmark newly released sovereign Turkish checkpoints (\texttt{Bilge-gemma3-27b-translate}, \texttt{Bilge-9B-base}, \texttt{Bilge-embedding-1B}, and \texttt{Kumru-2B}), showing that \texttt{Bilge-27B} reaches $91.67\%$ RAG faithfulness and $100\%$ TR$\leftrightarrow$EN academic translation accuracy while \texttt{EduTerm-14B-dpo\_v6} retains the best overall accuracy-to-VRAM frontier. Finally, in a blinded human study across $N=49$ real participants in three independent cohorts ($N=34$ compact Turkish, $N=9$ legacy Turkish, $N=6$ compact English), learners rated concept explanations $4.15/5.0$ in clarity ($72.6\%$ quiz accuracy) and significantly preferred \texttt{onpolicy\_dpo\_v2} over \texttt{task\_separated\_hybrid} ($42$--$10$, $80.8\%$, exact sign test $p=0.0000091$ in $N=34$; $18$--$7$, $p=0.0433$ in $N=9$). This concise final report synthesizes the complete architecture, core empirical results, and human evaluation; the full 153-page experimental archive containing 58 individual Slurm job logs (Jobs~\texttt{33580}--\texttt{37264}) is preserved separately; Exp~59 (Job~\texttt{37347}) is reported here.
 \end{abstract}
 \newpage
 \tableofcontents
@@ -73,7 +72,7 @@ To address this gap, this CMPE~492 graduation project designs, implements, and e
 \begin{enumerate}
     \item \textbf{Layer 1 (Acoustic Speech Recognition):} Transcribes multilingual lecture audio via state-of-the-art ASR models and a Dual-Model ASR Gold Studio for human-in-the-loop audit.
     \item \textbf{Layer 2 (Semantic Terminology, RAG, DAG \& Socratic Tutoring):} Extracts domain-specific multi-word terminology using LLMs, grounds definitions via Hybrid RAG (BM25 + TF--IDF RRF), builds prerequisite Directed Acyclic Graphs (DAGs), and provides CEFR-B1 explanations and DPO-aligned Socratic tutoring protected by Semantic Defense-in-Depth.
-    \item \textbf{Layer 3 (Generative Pedagogical Animation):} Synthesizes on-demand 20--90 second narrated vector animations via Manim Community and neural text-to-speech when learners hit conceptual bottlenecks (``Teach Where I am Stuck'').
+    \item \textbf{Layer 3 (Generative Pedagogical Animation):} Synthesizes on-demand 30--90 second narrated vector animations via Manim Community and neural text-to-speech when learners hit conceptual bottlenecks (``Teach Where I am Stuck'').
 \end{enumerate}
 
 \section{Broad Impact}
@@ -168,9 +167,9 @@ Incoming lecture media is normalized to 16\,kHz mono PCM and processed in fixed 
 \section{Layer 2: Semantic ATE, Hybrid RAG, DAG, and DPO Alignment}
 \begin{enumerate}
     \item \textbf{Structured ATE \& CEFR Control:} The LLM extracts domain terms and generates CEFR-B1 (or controllable B1/B2/C1) explanations in strict JSON format, verified against \texttt{utf8\_exact\_allowlist} decoding to eliminate non-Latin leakage without corrupting Turkish UTF-8 continuation bytes (\texttt{U+FFFD}).
-    \item \textbf{Hybrid RAG Grounding:} Candidate terms are retrieved against 7 domain glossaries (STEM, Medicine, Project Management, KVKK/GDPR, OHS, Banking, Cybersecurity) using Reciprocal Rank Fusion (RRF) over BM25 and TF--IDF cosine similarity~\cite{manning2008}.
+    \item \textbf{Hybrid RAG Grounding:} Candidate terms are retrieved against 7 domain glossaries (STEM, Medicine, Project Management, KVKK/GDPR, OHS, Banking, Cybersecurity) using Reciprocal Rank Fusion (RRF)~\cite{cormack2009rrf} over BM25 and TF--IDF cosine similarity~\cite{manning2008}.
     \item \textbf{Prerequisite Concept DAG:} Extracted terms and dependencies are modeled as a NetworkX Directed Acyclic Graph; topological sorting flags missing foundational concepts skipped during rapid lectures.
-    \item \textbf{Socratic DPO Alignment \& Early-Exit Cascade:} Using QLoRA ($r=16, \alpha=32$) and Direct Preference Optimization (DPO), we trained \texttt{EduTerm-14B-dpo\_v6} for multi-domain Socratic guidance. To defend against stealth homework-cheating attacks without sacrificing latency, we pair a fast edge \texttt{7B-NF4} semantic gatekeeper ($5.45\text{\,GB}$, $170\text{\,ms}$) with the 14B tutor in a two-stage early-exit cascade.
+    \item \textbf{Socratic DPO Alignment \& Early-Exit Cascade:} Using LoRA/QLoRA~\cite{hu2022lora,dettmers2023qlora} ($r=16, \alpha=32$) and Direct Preference Optimization (DPO)~\cite{rafailov2023dpo}, we trained \texttt{EduTerm-14B-dpo\_v6} for multi-domain Socratic guidance. To defend against stealth homework-cheating attacks without sacrificing latency, we pair a fast edge \texttt{7B-NF4} semantic gatekeeper ($5.45\text{\,GB}$, $170\text{\,ms}$) with the 14B tutor in a two-stage early-exit cascade.
 \end{enumerate}
 
 \section{Layer 3: Generative Animation via Manimator}
@@ -201,10 +200,11 @@ FR1 & Multilingual ASR & Transcribe Turkish and English lecture audio with times
 FR2 & Terminology Extraction & Extract domain-specific terms in strict JSON format with CEFR-B1 explanations (Ate\c{s}man $50$--$69$ TR, Flesch $60$--$70$ EN). \\
 FR3 & Grounding \& DAG & Ground extracted concepts via Hybrid RAG and construct a cycle-free prerequisite DAG flagging skipped prerequisites. \\
 FR4 & Socratic Guardrails & Refuse direct homework/exam solutions via Socratic hints while minimizing false refusals on benign questions. \\
-FR5 & Explainer Video & Generate narrated 20--90\,s Manim MP4 animations on demand via AST-sandboxed code execution. \\
-NFR1 & Edge Hardware Budget & Execute core ASR, quantized 4B/7B LLM, RAG, and DAG locally on an 8\,GB consumer GPU (NVIDIA RTX~5060). \\
-NFR2 & Interactive Latency & Achieve real-time ASR ($\text{RTF}<0.1$) and sub-second semantic gatekeeper screening ($<500\text{\,ms}$). \\
-NFR3 & Privacy \& Reproducibility & Support local open-weight execution (no mandatory external LLM API) with deterministic seed and checksum logging. \\
+FR5 & Explainer Video & Generate narrated 30--90\,s Manim MP4 animations on demand via AST-sandboxed code execution. \\
+NFR1 & Edge Hardware Budget & Run the core inference pipeline (ASR + quantized SLM) within a $<2$\,GB VRAM target on an 8\,GB consumer GPU (NVIDIA RTX~5060), with local RAG and DAG. \\
+NFR2 & Interactive Latency & Achieve real-time ASR ($\text{RTF}<0.1$), sub-second semantic gatekeeper screening ($<500\text{\,ms}$), and $<2$\,s per-query latency. \\
+NFR3 & Annotation Reliability & Exceed inter-annotator agreement of $\kappa>0.70$ on contextual relevance. \\
+NFR4 & Privacy \& Reproducibility & Support local open-weight execution (no mandatory external LLM API) with deterministic seed and checksum logging. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -259,7 +259,7 @@ Evaluation adheres to strict anti-leakage and provenance discipline across our m
 This chapter synthesizes the principal empirical findings across all three architectural layers, HPC alignment experiments, newly released sovereign Turkish models, student simulator calibration, and our blinded human evaluation ($N=49$).
 
 \section{Layer 1: Multilingual ASR Benchmarking and Acoustic Robustness}
-Across the 7-lecture gold core (3 Turkish, 4 English) and an extended 8-lecture controlled Additive White Gaussian Noise (AWGN) sweep, we benchmarked Whisper Large-v3, Whisper Large-v3 Turbo, Whisper Medium, Qwen3-ASR 0.6B, and Nemotron (Figure~\ref{fig:asr_bench}).
+Across the 7-lecture gold core (3 Turkish, 4 English) and an extended 8-lecture controlled Additive White Gaussian Noise (AWGN) sweep, we benchmarked Whisper Large-v3, Whisper Large-v3 Turbo, Whisper Medium, Qwen3-ASR 0.6B, and Nemotron (Figure~\ref{fig:asr_bench}), plus \texttt{whisper-small} (FP16) as an edge baseline (Table~\ref{tab:asr_summary}).
 
 \begin{figure}[htbp]
 \centering
@@ -280,8 +280,10 @@ Across the 7-lecture gold core (3 Turkish, 4 English) and an extended 8-lecture 
 \midrule
 \texttt{whisper-large-v3} & \textbf{2.1\%} & \textbf{1.0\%} & 0.188 & Peak accuracy; $2.1\% \to 4.1\%$ WER with Energy VAD. \\
 \texttt{whisper-large-v3-turbo} & 3.7\% & 1.1\% & \textbf{0.033} & $5.7\times$ faster; no sig.\ WER gap vs.\ Large-v3 ($p=0.438$). \\
+\texttt{whisper-medium} & 4.9\% & 1.1\% & 0.310 & Mid-scale Whisper; below Large-v3 accuracy at $1.6\times$ the RTF. \\
 \texttt{whisper-small} (FP16, RTX 5060) & 6.08\% & --- & 0.054 & Edge baseline ($0.77\text{\,GB}$ VRAM; LoRA WER $30.47\% \to 26.41\%$). \\
-\texttt{Qwen3-ASR-0.6B} & 13.4\% & --- & --- & Higher phonetic drift on specialized Turkish jargon. \\
+\texttt{Qwen3-ASR-0.6B} & 13.4\% & 2.1\% & 0.144 & Higher phonetic drift on specialized Turkish jargon. \\
+\texttt{Nemotron-3.5} & 21.4\% & 3.5\% & 0.204 & 3.5B model yet highest WER in both languages. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -289,7 +291,7 @@ Across the 7-lecture gold core (3 Turkish, 4 English) and an extended 8-lecture 
 \textbf{Key Acoustic Findings:} (i)~\texttt{whisper-large-v3-turbo} is the optimal speed--accuracy Pareto point ($3.7\%$ TR / $1.1\%$ EN WER at $\text{RTF}=0.033$, Wilcoxon $p=0.438$ vs.\ Large-v3); (ii)~standard energy-based VAD paradoxically degrades transcription ($2.1\% \to 4.1\%$ WER) by clipping word-boundary phonemes; and (iii)~under AWGN sweeps ($n=8$ gold clips), Whisper Turbo degrades gracefully from $2.12\%$ (clean) to $5.09\%$ ($5\text{\,dB}$) and $13.05\%$ ($0\text{\,dB}$), outperforming Whisper Medium by $+12.35$\,pp in Turkish at $0\text{\,dB}$.
 
 \section{Layer 2: Terminology Extraction, Scaling Laws, and Cross-Layer Error Propagation}
-We evaluated parameter scaling from $0.5\text{B} \to 1.5\text{B} \to 7\text{B} \to 14\text{B} \to 72\text{B}$ (Jobs~\texttt{33611}, \texttt{33801}) alongside a 7-step acoustic error-propagation ladder ($0\% \to 89.7\%$ WER, Job~\texttt{33660}), shown in Figures~\ref{fig:scaling_law} and~\ref{fig:cross_layer}.
+We evaluated parameter scaling from $0.5\text{B} \to 1.5\text{B} \to 7\text{B} \to 14\text{B}$ (Job~\texttt{33611}; Figure~\ref{fig:scaling_law}) plus a 72B reference point (\texttt{Qwen2.5-72B-Instruct} NF4, $85.4\%$ $F_1$, Job~\texttt{33801}), alongside a 7-step acoustic error-propagation ladder ($0\% \to 89.7\%$ WER, Job~\texttt{33660}; Figure~\ref{fig:cross_layer}).
 
 \begin{figure}[htbp]
 \centering
@@ -309,11 +311,11 @@ We evaluated parameter scaling from $0.5\text{B} \to 1.5\text{B} \to 7\text{B} \
     \item \textbf{Recall-Bounded Extraction:} Across closed-gold lists (5 clips, 146 gold terms), emitted-term precision remains high ($69\%$--$88\%$) while recall is the primary bottleneck. On the local 8\,GB RTX~5060, \texttt{Qwen3.5-4B} (NF4, $3.56\text{\,GB}$) achieves $51.08\%$ micro-$F_1$ ($69.41\%$ P, $40.41\%$ R); on HPC A40, our unified \texttt{EduTerm-14B-dpo\_v6} achieves $47.55\%$ micro-$F_1$ ($63/146$ hits, $100\%$ JSON validity at $2{,}048$ tokens, Job~\texttt{37146}).
     \item \textbf{Matcher Audit:} Manual diagnostic inspection of $N=37$ unmatched candidate terms revealed that $59.5\%$ ($22/37$) were strict string-matching artifacts (synonyms or Turkish morphological suffixes) rather than hallucinations ($0\%$ fabricated concepts); lemmatized/fuzzy matching lifted effective $F_1$ from $52.6\%$ to $68.4\%$ ($+15.8$\,pp).
     \item \textbf{Cross-Layer Sensitivity:} Using \texttt{Qwen3.5-4B} across five real ASR systems, term extraction achieves $36.4\%$ TR / $67.9\%$ EN $F_1$ on \texttt{whisper-large-v3} and $35.0\%$ TR / $65.4\%$ EN on \texttt{whisper-large-v3-turbo}. Under a controlled $0\% \to 40\%$ synthetic WER sweep, $F_1$ degrades from $100\%$ to $45.8\%$ in Turkish and $60.4\%$ in English, confirming stronger acoustic sensitivity in agglutinative Turkish.
-    \item \textbf{Inference Latency Across Platforms:} National EVREN AI (H200) \texttt{Qwen 3.8 Flash} achieves $6.11\text{\,s}$ TR / $4.23\text{\,s}$ EN mean latency ($6.5\times$ faster than local \texttt{Qwen3.5-4B} at $39.55\text{\,s}$ TR / $34.20\text{\,s}$ EN), while Bo\u{g}azi\c{c}i HPC A40 (7B LoRA) runs in $15.28\text{\,s}$ TR / $12.45\text{\,s}$ EN.
+    \item \textbf{Inference Latency Across Platforms:} National EVREN AI (H200) \texttt{Qwen 3.8 Flash} achieves $6.11\text{\,s}$ TR ($n=3$) / $4.92\text{\,s}$ EN ($n=4$) mean latency ($6.5\times$ faster than local \texttt{Qwen3.5-4B} on the Large-v3 ASR feed at $39.55\text{\,s}$ TR / $125.36\text{\,s}$ EN; \texttt{DeepSeek V4.1 Flash}: $27.68\text{\,s}$ TR / $19.44\text{\,s}$ EN). On Bo\u{g}azi\c{c}i HPC A40, the 33-lecture full-corpus batch (Job~\texttt{33600}, \texttt{Qwen2.5-7B-Instruct} + LoRA) averaged $15.28\text{\,s}$ per lecture end-to-end ($504.47\text{\,s}$ total).
 \end{itemize}
 
 \section{Hybrid RAG Grounding, Prerequisite DAG, and Full-Corpus Pipeline}
-Our Hybrid RAG module fuses BM25 and TF--IDF cosine similarity via RRF over 7 canonical domain ontologies (Figure~\ref{fig:rag_perf}), achieving $60.7\%$ candidate grounding precision across 8 long-form corporate talks. Scaling the batch pipeline to 33 verified multi-disciplinary lectures on HPC A40 (Job~\texttt{33600}) completed in $504.47\text{\,s}$ ($\sim 8.4\text{\,min}$), extracting $118$ technical terms, building 33 topological NetworkX prerequisite DAGs (Figure~\ref{fig:dag_graph}), flagging $19$ missing prerequisite gaps (7 in KVKK/GDPR, 5 each in OHS), and placing $57.6\%$ of generated explanations inside the target CEFR-B1 band.
+Our Hybrid RAG module fuses BM25 and TF--IDF cosine similarity via RRF over 7 canonical domain ontologies (Figure~\ref{fig:rag_perf}), achieving $60.7\%$ candidate grounding precision across 8 long-form corporate talks. Scaling the batch pipeline to 33 verified multi-disciplinary lectures on HPC A40 (Job~\texttt{33600}) completed in $504.47\text{\,s}$ ($\sim 8.4\text{\,min}$), extracting $118$ technical terms, building 33 topological NetworkX prerequisite DAGs (Figure~\ref{fig:dag_graph}), flagging $19$ missing prerequisite gaps (7 in KVKK/GDPR, 5 in OHS), and placing $57.6\%$ of generated explanations inside the target CEFR-B1 band.
 
 \begin{figure}[htbp]
 \centering
@@ -506,7 +508,7 @@ Future iterations will integrate offline neural TTS for $100\%$ air-gapped execu
 \appendix
 \chapter{REPRODUCIBILITY AND FULL EXPERIMENTAL ARCHIVE}
 
-To keep this official CMPE~492 final report within the recommended 35--40 page academic length, detailed per-experiment ablations, prompt templates, SHA-256 adapter checksums, and all 59 individual Bo\u{g}azi\c{c}i HPC Slurm job tables are preserved in the companion full experimental archive:
+To keep this official CMPE~492 final report within the recommended 35--40 page academic length, detailed per-experiment ablations, prompt templates, SHA-256 adapter checksums, and the 58 individual Bo\u{g}azi\c{c}i HPC Slurm job tables (Jobs~\texttt{33580}--\texttt{37264}) are preserved in the companion full experimental archive:
 \begin{itemize}
     \item \textbf{Full 153-Page Experimental Archive:} \path{GUNCEL_TESLIM_PDFLERI/1_Bogazici_CMPE492_Final_Report_ENG.pdf} (source: \path{notes/Bogazici_CMPE492_Final_Report.tex}).
     \item \textbf{Primary HPC Slurm Job Range:} Bo\u{g}azi\c{c}i University Computer Engineering HPC (\texttt{ultramarine}, NVIDIA A40 48\,GB), Jobs \texttt{33580}--\texttt{37347}, covering 7B/14B LoRA SFT (\texttt{33602}, \texttt{33903}), 33-lecture DAG batch (\texttt{33600}), scaling laws (\texttt{33611}, \texttt{33801}), cross-layer error propagation (\texttt{33660}), multi-domain DPO (\texttt{36534}, \texttt{36555}), \texttt{Nanbeige4.3-33B} (\texttt{36778}), hybrid 7B+14B cascade (\texttt{37070}, \texttt{37176}), unified 146-term ATE (\texttt{37146}), T\"{U}B\.{I}TAK \texttt{Bilge} vs.\ \texttt{Kumru-2B} (\texttt{37262}, \texttt{37264}), and \texttt{ModernBERT}/\texttt{mmBERT}/\texttt{BERTurk} gatekeeper benchmarks (\texttt{37347}).

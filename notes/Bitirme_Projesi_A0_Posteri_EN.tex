@@ -30,9 +30,9 @@
 
 \title{\textbf{EduTerm AI:} ASR- and LLM-Based Terminology Extraction and \\ Pedagogical Knowledge Graph (DAG) Evaluation for Multilingual Education}
 
-\author{\textbf{Ali Ayhan Günder}$^1$, \textbf{Berat Enes Dadak}$^2$, \textbf{Efe Batur Giritli}$^2$, \textbf{Yekta Said Can}$^2$ \samelineand \textbf{Thesis Advisor:} Prof. Dr. Fatih Alagöz$^1$}
+\author{\textbf{Ali Ayhan Günder} \samelineand \textbf{Thesis Advisor:} Prof. Dr. Fatih Alagöz}
 
-\institute{$^1$Department of Computer Engineering, Boğaziçi University \samelineand $^2$Tatilsepeti R\&D Center}
+\institute{Department of Computer Engineering, Boğaziçi University}
 
 \headerlogo{\includegraphics[height=4.5cm,keepaspectratio]{img/boun_official_logo.png}}
 
@@ -135,11 +135,10 @@
       \rowcolor{deepnavy}
       \textcolor{white}{\textbf{Model / Host}} & \textcolor{white}{\textbf{TR}} & \textcolor{white}{\textbf{EN}} & \textcolor{white}{\textbf{Platform}} \\
       \midrule
-      \textbf{EVREN Qwen 3.8F} & \textbf{6.11 s} & \textbf{4.23 s} & National Cloud (H200) \\
-      \textbf{Boğaziçi HPC (A40)} & \textbf{15.28 s} & \textbf{12.45 s} & 7B LoRA (48GB A40) \\
-      \textbf{EVREN DeepSeek} & 27.68 s & 24.12 s & High Throughput \\
-      \textbf{Qwen 3.5-4B} & 39.55 s & 34.20 s & Local RTX 5060 (NF4) \\
-      \textbf{Qwen 3.5-9B} & 513.2 s & 322.3 s & CPU Offload \\
+      \textbf{EVREN Qwen 3.8F} & \textbf{6.11 s} & \textbf{4.92 s} & National Cloud (H200) \\
+      \textbf{EVREN DeepSeek V4.1} & 27.68 s & 19.44 s & High Throughput (H200) \\
+      \textbf{Qwen 3.5-4B} & 39.55 s & 125.36 s & Local RTX 5060 (NF4) \\
+      \textbf{Qwen 3.5-9B} & 513.2 s & --- & CPU Offload \\
       \bottomrule
     \end{tabularx}
   \end{block}

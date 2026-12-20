@@ -232,12 +232,12 @@ def propagation():
         line(xx,1452,xx,1676,LINE,1.5)
         text(xx,1702,str(tick),20,"Semi",MUTED,"center")
     for i,(label,tr,en) in enumerate(data):
-        y=1476+i*45
-        text(x,y,label,22,"Semi")
-        line(start+tr*4.2,y-7,start+en*4.2,y-7,"#93BECF",4)
+        y=1481+i*45
+        text(x,y,label,23,"Semi")
+        line(start+tr*4.2,y-8,start+en*4.2,y-8,"#93BECF",4)
         for j,(value,color) in enumerate([(tr,BLUE),(en,TEAL)]):
-            circle(start+value*4.2,y-7,7,color)
-            text(x+CW-87+j*87,y,f"{value:.1f}",22,"Semi",color,"right")
+            circle(start+value*4.2,y-8,7,color)
+            text(x+CW-87+j*87,y,f"{value:.1f}",23,"Bold",color,"right")
     annotation(x,1741,"Controlled WER degradation",
                "In a 0%–40% synthetic WER sweep with Qwen 3.5 4B, term F1 dropped from 100% to <b>45.8%</b> in Turkish and <b>60.4%</b> in English, showing higher Turkish sensitivity.",1940)
 
@@ -272,19 +272,18 @@ def latency():
     text(x,2230,"Model and platform",24,"Bold")
     for dx,label,color in [(-128,"TR (s)",BLUE),(0,"EN (s)",TEAL)]:
         text(x+CW+dx,2230,label,23,"Bold",color,"right")
-    rows=[("Qwen 3.8 Flash / H200","6.11","4.23"),("7B LoRA / A40","15.28","12.45"),
-          ("DeepSeek / EVREN","27.68","24.12"),("Qwen 3.5 4B / RTX 5060","39.55","34.20"),
-          ("Qwen 3.5 9B / CPU offload","513.2","322.3")]
+    rows=[("Qwen 3.8 Flash / H200","6.11","4.92"),("DeepSeek V4.1 / EVREN","27.68","19.44"),
+          ("Qwen 3.5 4B / RTX 5060","39.55","125.36"),("Qwen 3.5 9B / CPU offload","513.2","—")]
     for i,(name,tr,en) in enumerate(rows):
-        y=2276+43*i
+        y=2281+54*i
         if i==0:
-            rect(x,2243,CW,43,LIGHT)
-        line(x,y-33,x+CW,y-33)
+            rect(x,2247,CW,50,LIGHT)
+        line(x,y-34,x+CW,y-34)
         text(x+8,y,name,24,"Semi")
         text(x+CW-128,y,tr,24,"Bold",BLUE,"right")
         text(x+CW-5,y,en,24,"Bold",TEAL,"right")
     annotation(x,2510,"Local deployment on an 8 GB GPU",
-               "Qwen 3.5 4B in 4-bit precision reached <b>51.08% term F1</b> in the local benchmark. Precision was 69.41% and recall was 40.41%. All five Manim videos rendered.",2688)
+               "Qwen 3.5 4B in 4-bit precision reached <b>51.08% term F1</b> in the local benchmark. Precision was 69.41% and recall was 40.41%. All seven Manim videos rendered (5/5 first-pass).",2688)
 
 
 def safety():
@@ -309,7 +308,7 @@ def study():
     text(M,2792,"Which tutor did learners prefer?",49,"Bold")
     text(W-M,2788,"BLINDED STUDY   /   49 PARTICIPANTS",25,"Bold",BLUE,"right")
     text(M-4,2930,"80.8%",126,"Heavy",BLUE)
-    paragraph(M,2955,"of decisive votes favored the tutor trained with <b>direct preference optimization (DPO)</b> in the main Turkish cohort.",
+    paragraph(M,2966,"of decisive votes favored the tutor trained with <b>direct preference optimization (DPO)</b> in the main Turkish cohort.",
               630,25,33,bottom=3107)
     x=MID-10
     text(x,2852,"Turkish cohorts",26,"Bold")
