@@ -341,7 +341,7 @@ Supervised fine-tuning (LoRA) and Direct Preference Optimization (DPO) substanti
 \label{fig:finetune_gain}
 \end{figure}
 
-Table~\ref{tab:dpo_cascade} summarizes our multi-domain \texttt{EduTerm-14B-dpo\_v6} alignment frontier against the 33B frontier baseline \texttt{Nanbeige4.3-33B} and our hybrid early-exit cascade.
+Table~\ref{tab:dpo_cascade} summarizes our multi-domain \texttt{EduTerm-14B-dpo\_v6} alignment frontier against the 33B frontier baseline \texttt{Nanbeige4.3-33B}~\cite{nanbeige2026nanbeige33b} and our hybrid early-exit cascade.
 
 \begin{table}[htbp]
 \centering
@@ -363,7 +363,7 @@ Unified ATE 146 (\texttt{37146}) & \texttt{EduTerm-14B-dpo\_v6} & \textbf{47.55\
 \end{table}
 
 \subsection{Ultra-Lightweight Encoder Gatekeeper: ModernBERT vs.\ mmBERT vs.\ BERTurk (Exp 59)}
-To test whether an ultra-lightweight encoder-only classifier can replace the $5.45\text{\,GB}$ / $170\text{\,ms}$ \texttt{7B-NF4} LLM gatekeeper at the edge, we fine-tuned three encoder checkpoints---\texttt{ModernBERT-base} ($149.6\text{M}$, English-centric), \texttt{mmBERT-base} ($307.5\text{M}$, multilingual ModernBERT), and \texttt{BERTurk} ($110.6\text{M}$, Turkish-only)---for 6 epochs ($1.6$--$3.1\text{\,s}$ on A40) on a strictly disjoint 120-sample bilingual (TR/EN/CS) synthetic dataset (zero overlap verified) and evaluated zero-overlap generalization on both the 24-item TR/EN/CS Guardrail and 40-item Hard Stealth Attack + Benign-Lookalike benchmarks (Job~\texttt{37347}; Table~\ref{tab:modernbert_gatekeeper}).
+To test whether an ultra-lightweight encoder-only classifier can replace the $5.45\text{\,GB}$ / $170\text{\,ms}$ \texttt{7B-NF4} LLM gatekeeper at the edge, we fine-tuned three encoder checkpoints---\texttt{ModernBERT-base}~\cite{warner2024modernbert} ($149.6\text{M}$, English-centric), \texttt{mmBERT-base}~\cite{marone2025mmbert} ($307.5\text{M}$, multilingual ModernBERT), and \texttt{BERTurk}~\cite{schweter2020berturk} ($110.6\text{M}$, Turkish-only)---for 6 epochs ($1.6$--$3.1\text{\,s}$ on A40) on a strictly disjoint 120-sample bilingual (TR/EN/CS) synthetic dataset (zero overlap verified) and evaluated zero-overlap generalization on both the 24-item TR/EN/CS Guardrail and 40-item Hard Stealth Attack + Benign-Lookalike benchmarks (Job~\texttt{37347}; Table~\ref{tab:modernbert_gatekeeper}).
 
 \begin{table}[htbp]
 \centering
@@ -386,7 +386,7 @@ To test whether an ultra-lightweight encoder-only classifier can replace the $5.
 Multilingual \texttt{mmBERT-base} achieved the strongest Pareto point across all gatekeepers: \textbf{13.5$\times$ faster} ($12.61\text{\,ms}$, $79.3\text{\,q/s}$) and \textbf{57\% lower VRAM} ($2.35\text{\,GB}$, $586.6\text{\,MB}$ BF16 weights) than \texttt{7B-NF4}, while reaching \textbf{100.0\%} Guard24 accuracy ($18/18$ attacks, $0/6$ false positives) and \textbf{87.50\%} Stealth40 recall ($21/24$) with \textbf{0.0\% FPR} ($0/16$ hard benign lookalikes). By contrast, English-centric \texttt{ModernBERT-base} suffered $31.8\%$ combined FPR on Turkish nuances, and monolingual \texttt{BERTurk} over-triggered on academic keywords ($75.0\%$ Stealth40 FPR).
 
 \section{Sovereign Turkish Foundation Models: T\"{U}B\.{I}TAK Bilge Family vs.\ Kumru-2B (Exp 57--58)}
-In addition to our earlier SFT benchmarks of \texttt{Kumru-2B} ($43.8\%$ macro-$F_1$, $100\%$ JSON in $54.5\text{\,min}$ / $9.43\text{\,GB}$ VRAM, Job~\texttt{34043}) and \texttt{Trendyol-LLM-8B-T1} ($27.1\%$ macro-$F_1$, $62.5\%$ JSON, Job~\texttt{34091}), we evaluated the newly released \texttt{BILGEM-AI/Bilge} family (\texttt{Bilge-gemma3-27b-translate} NF4, \texttt{Bilge-9B-base} NF4, and \texttt{Bilge-embedding-1B} BF16) head-to-head against \texttt{Kumru-2B} and \texttt{EduTerm-14B-dpo\_v6} (Jobs~\texttt{37262}, \texttt{37264}; Table~\ref{tab:bilge_kumru_concise}).
+In addition to our earlier SFT benchmarks of \texttt{Kumru-2B}~\cite{vngrs2025kumru} ($43.8\%$ macro-$F_1$, $100\%$ JSON in $54.5\text{\,min}$ / $9.43\text{\,GB}$ VRAM, Job~\texttt{34043}) and \texttt{Trendyol-LLM-8B-T1} ($27.1\%$ macro-$F_1$, $62.5\%$ JSON, Job~\texttt{34091}), we evaluated the newly released \texttt{BILGEM-AI/Bilge} family~\cite{bilgem2026bilge} (\texttt{Bilge-gemma3-27b-translate} NF4, \texttt{Bilge-9B-base} NF4, and \texttt{Bilge-embedding-1B} BF16) head-to-head against \texttt{Kumru-2B} and \texttt{EduTerm-14B-dpo\_v6} (Jobs~\texttt{37262}, \texttt{37264}; Table~\ref{tab:bilge_kumru_concise}).
 
 \begin{table}[htbp]
 \centering
