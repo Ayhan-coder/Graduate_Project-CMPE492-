@@ -133,41 +133,29 @@ Initial physical-GPU measurements on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151
 ## 📂 Repository Structure
 
 ```text
-├── FINAL_TESLIM_22ARALIK/        # Official final submission (report, A0 poster, demo video)
+├── FINAL_TESLIM_22ARALIK/        # ★ Official final submission (report, A0 poster, 4-min demo video)
 │   ├── Gunder_AliAyhan_FinalReport.pdf
 │   ├── Gunder_AliAyhan_Poster_A0.pdf
 │   └── Gunder_AliAyhan_Demo_4min.mp4
-├── GUNCEL_TESLIM_PDFLERI/        # Earlier compiled deliverable PDFs (archive)
-│   ├── 1_Bogazici_CMPE492_Final_Report_ENG.pdf
-│   ├── 2_Bitirme_Projesi_Kapsamli_Rapor_TR.pdf
-│   ├── 3_Bitirme_Projesi_A0_Sunum_Posteri.pdf
-│   ├── 4_Bitirme_Projesi_A3_Masaustu_Posteri.pdf
-│   └── 5_Akademik_Bildiri_IEEE_Paper.pdf
-├── paper/                        # IEEE conference paper LaTeX sources & figures
-│   ├── main.tex
-│   └── references.bib
-├── notes/                        # Graduation report, LaTeX posters, and thesis sources
-│   ├── Bitirme_Projesi_Raporu.md
-│   ├── Boğaziçi_CMPE492_Final_Report.tex
-│   ├── Bitirme_Projesi_A0_Posteri.tex
-│   └── Bitirme_Projesi_A3_Posteri.tex
-├── presentation/                 # Defense slides & local Reveal.js server
-│   ├── index.html
-│   ├── slides.md
-│   └── serve_presentation.py
-├── experiments/                  # Comprehensive evaluation & benchmarking suite
-│   ├── benchmark_srm_slm.py      # Dual ASR + SLM local GPU benchmark
-│   ├── run_asr.py                # Multi-model ASR evaluation harness
-│   ├── vad_chunker.py            # Long-form Silero VAD audio segmentation
-│   ├── metrics.py                # WER, CER, RTF, Flesch, Ateşman, Cohen's kappa
-│   ├── data/
-│   │   ├── data_inventory.json   # 40 balanced educational clips (20 TR, 20 EN)
-│   │   ├── gold_terms.json       # Ground-truth verified technical terms
-│   │   └── DATASET_CARD.md       # Dataset metadata, licensing & provenance
-│   ├── finetune/                 # Parameter-efficient LoRA training scripts
-│   ├── rag/                      # Hybrid BM25/TF-IDF RRF retriever & DAG verifier
-│   └── tests/                    # Unit tests & validation test suite
-├── run_gui.bat                   # 1-Click launcher for EduTerm AI Studio
+├── GUNCEL_TESLIM_PDFLERI/        # Archive of earlier compiled PDFs (153p archive, TR report, IEEE)
+├── experiments/                  # Core EduTerm AI pipeline, Local Studio GUI, RAG, DAG, benchmarks
+│   ├── gui/                      # FastAPI Studio, Socratic Tutor, Manimator, Dual-Model ASR Studio
+│   ├── data/                     # 40-video inventory, gold terms, DATASET_CARD.md
+│   ├── finetune/                 # LoRA / QLoRA / DPO training scripts
+│   ├── rag/                      # Hybrid BM25 + TF-IDF RRF retriever & prerequisite DAG verifier
+│   └── outputs/                  # Verified JSON benchmark artifacts (Exp 1–59)
+├── hpc/                          # Boğaziçi HPC (NVIDIA A40) experiment runners & Slurm jobs
+│   ├── scripts/                  # run_hpc_*.py, train_hpc_14b_dpo.py, banking pipeline scripts
+│   └── slurm/                    # submit_*.sbatch Slurm job definitions
+├── mobile_eval_app/              # Standalone EVREN Android Studio App + Human Evaluation App
+├── notes/                        # LaTeX final report, A0 portrait generator, chart scripts
+├── paper/                        # IEEE conference paper LaTeX sources
+├── presentation/                 # Defense slides & demo video pipeline
+├── scripts/                      # Report aggregation & utility tools (`report_tools/`)
+├── docs/                         # Project docs, weekly schedule & midterm archive
+├── wiki/                         # Project Wiki markdown sources
+├── run_gui.bat                   # 1-Click launcher for EduTerm AI Local Studio
+├── run_asr_gold_tool.bat         # 1-Click launcher for Dual-Model ASR Gold Studio
 ├── run_presentation.bat          # 1-Click launcher for Defense presentation
 └── LICENSE                       # MIT Open-Source License
 ```

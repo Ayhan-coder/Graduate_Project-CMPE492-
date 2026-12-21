@@ -1,6 +1,6 @@
 # HPC and SLURM
 
-Large-scale training and benchmarking runs on the **Boğaziçi University HPC cluster** (with additional support from the SSB / TÜBİTAK BİLGEM **EVREN** platform). The repo root contains **33 `run_hpc_*.py` entry points** paired with **30 `submit_*.sbatch`** job scripts — one independent submission unit per experiment.
+Large-scale training and benchmarking runs on the **Boğaziçi University HPC cluster** (with additional support from the SSB / TÜBİTAK BİLGEM **EVREN** platform). All HPC entry points are organized under **`hpc/scripts/`** (`run_hpc_*.py`, `train_hpc_14b_dpo.py`) paired with Slurm job definitions in **`hpc/slurm/`** (`submit_*.sbatch`), while report aggregation helpers live in **`scripts/report_tools/`**.
 
 ## Script Layers
 
