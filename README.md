@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/eduterm_banner.png" alt="EduTerm AI" width="100%"></p>
+
 # Three-Layer Evaluation of ASR, LLM Terminology Extraction, and Generative Video-Animation Systems (TR / EN Educational Speech)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

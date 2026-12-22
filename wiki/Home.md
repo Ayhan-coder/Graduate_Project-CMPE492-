@@ -1,3 +1,5 @@
+![EduTerm AI](https://raw.githubusercontent.com/Ayhan-coder/Graduate_Project-CMPE492-/main/docs/assets/eduterm_banner.png)
+
 # EduTerm AI — Project Wiki
 
 **Three-Layer Evaluation of ASR, LLM Terminology Extraction, and Generative Video-Animation Systems (TR / EN Educational Speech)**
