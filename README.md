@@ -18,17 +18,17 @@ Developed as a Senior Capstone Graduation Project (**CMPE492 - Spring 2026**) at
 
 ## 📑 Project Deliverables & Reports
 
-The official final submission (report, A0 poster, demo video) is archived in **`FINAL_TESLIM_22ARALIK/`**. Earlier compiled deliverables, LaTeX reports, and presentation assets remain available in `GUNCEL_TESLIM_PDFLERI/`:
+The official final submission (report and A0 poster) is archived in **`FINAL_TESLIM_22ARALIK/`**, with LaTeX/generator sources in `notes/` and `paper/`:
 
 | Deliverable | Language | Format / Path | Description |
 |---|:---:|:---:|---|
-| **Final Graduation Thesis Report** | English | [PDF](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_FinalReport.pdf) · [LaTeX](notes/Bo%C4%9Fazi%C3%A7i_CMPE492_Final_Report_Concise.tex) | 39-page final thesis following FBE style |
-| **A0 Defense Presentation Poster** | English | [PDF](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_Poster_A0.pdf) · [Generator](notes/generate_a0_portrait.py) | Final A0 portrait poster (vector PDF) |
-| **Demo Video (4 min)** | — | [MP4](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_Demo_4min.mp4) | End-to-end EduTerm AI studio walkthrough |
-| **Bitirme Projesi Kapsamlı Raporu** | Turkish | [PDF](GUNCEL_TESLIM_PDFLERI/2_Bitirme_Projesi_Kapsamli_Rapor_TR.pdf) · [Markdown](notes/Bitirme_Projesi_Raporu.md) | Detaylı Türkçe tez ve teknik deney dokümantasyonu |
-| **A3 Desk / Tabletop Poster** | Multilingual | [PDF](GUNCEL_TESLIM_PDFLERI/4_Bitirme_Projesi_A3_Masaustu_Posteri.pdf) · [LaTeX](notes/Bitirme_Projesi_A3_Posteri.tex) | Condensed 2-column desk presentation version |
-| **Academic Conference Paper** | English | [PDF](GUNCEL_TESLIM_PDFLERI/5_Akademik_Bildiri_IEEE_Paper.pdf) · [LaTeX](paper/main.tex) | 6-page IEEE conference format with empirical findings |
-| **Interactive Defense Deck** | Web / Reveal | [HTML](presentation/index.html) · [Markdown](presentation/slides.md) | Interactive slide deck (`run_presentation.bat`) |
+| **Final Graduation Thesis Report** | English | [PDF](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_FinalReport.pdf) · [LaTeX](notes/Bo%C4%9Fazi%C3%A7i_CMPE492_Final_Report_Concise.tex) | 39-page final thesis following Boğaziçi FBE style |
+| **Full Experimental Archive Report (153 pp.)** | English | [LaTeX](notes/Bo%C4%9Fazi%C3%A7i_CMPE492_Final_Report.tex) | Full experimental archive covering Slurm Jobs `33580`–`37264` |
+| **A0 Defense Presentation Poster** | English | [PDF](FINAL_TESLIM_22ARALIK/Gunder_AliAyhan_Poster_A0.pdf) · [Landscape Gen](notes/generate_a0_landscape.py) · [Portrait Gen](notes/generate_a0_portrait.py) | Final A0 vector defense poster |
+| **Demo Video (4 min)** | English | [YouTube](https://youtu.be/sgkebTDrK0I) | End-to-end EduTerm AI studio & mobile walkthrough |
+| **Academic Conference Paper** | English | [LaTeX](paper/main.tex) | 6-page IEEE conference format with empirical findings |
+| **EduTerm AI Mobile Studio (Android)** | TR / EN | [Source](mobile_eval_app/android/studio/src/main/assets/mobile_studio.html) | Standalone EVREN Android Studio app with interactive video-to-tutor |
+| **Human Evaluation Analysis (`N = 49`)** | Python | [Scripts](human_eval/README.md) | Blinded A/B evaluation & exact sign-test verification scripts |
 
 ---
 
@@ -135,11 +135,9 @@ Initial physical-GPU measurements on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151
 ## 📂 Repository Structure
 
 ```text
-├── FINAL_TESLIM_22ARALIK/        # ★ Official final submission (report, A0 poster, 4-min demo video)
+├── FINAL_TESLIM_22ARALIK/        # ★ Official final submission (final report PDF & A0 poster PDF)
 │   ├── Gunder_AliAyhan_FinalReport.pdf
-│   ├── Gunder_AliAyhan_Poster_A0.pdf
-│   └── Gunder_AliAyhan_Demo_4min.mp4
-├── GUNCEL_TESLIM_PDFLERI/        # Archive of earlier compiled PDFs (153p archive, TR report, IEEE)
+│   └── Gunder_AliAyhan_Poster_A0.pdf
 ├── experiments/                  # Core EduTerm AI pipeline, Local Studio GUI, RAG, DAG, benchmarks
 │   ├── gui/                      # FastAPI Studio, Socratic Tutor, Manimator, Dual-Model ASR Studio
 │   ├── data/                     # 40-video inventory, gold terms, DATASET_CARD.md
@@ -149,16 +147,15 @@ Initial physical-GPU measurements on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151
 ├── hpc/                          # Boğaziçi HPC (NVIDIA A40) experiment runners & Slurm jobs
 │   ├── scripts/                  # run_hpc_*.py, train_hpc_14b_dpo.py, banking pipeline scripts
 │   └── slurm/                    # submit_*.sbatch Slurm job definitions
-├── mobile_eval_app/              # Standalone EVREN Android Studio App + Human Evaluation App
-├── notes/                        # LaTeX final report, A0 portrait generator, chart scripts
+├── mobile_eval_app/android/      # Standalone EVREN Android Studio App (`:studio` module only)
+├── human_eval/                   # Blinded human evaluation (N=49) analysis & validation scripts
+├── notes/                        # Final report, 153-page archive report & A0 poster sources
 ├── paper/                        # IEEE conference paper LaTeX sources
-├── presentation/                 # Defense slides & demo video pipeline
 ├── scripts/                      # Report aggregation & utility tools (`report_tools/`)
 ├── docs/                         # Project docs, weekly schedule & midterm archive
 ├── wiki/                         # Project Wiki markdown sources
-├── run_gui.bat                   # 1-Click launcher for EduTerm AI Local Studio
+├── run_EdutermAI.bat             # 1-Click launcher for EduTerm AI Local Studio
 ├── run_asr_gold_tool.bat         # 1-Click launcher for Dual-Model ASR Gold Studio
-├── run_presentation.bat          # 1-Click launcher for Defense presentation
 └── LICENSE                       # MIT Open-Source License
 ```
 
@@ -200,17 +197,11 @@ python experiments/rag/domain_rag_extractor.py
 Launch the full interactive studio with GUI, explainer animations, and exam generator:
 ```bash
 # Windows 1-Click launcher:
-run_gui.bat
+run_EdutermAI.bat
 
 # Or directly via Python:
 python experiments/run_gui.py
 # Opens browser at http://localhost:7860
-```
-
-To view the slide presentation deck:
-```bash
-run_presentation.bat
-# Opens browser at http://localhost:8000
 ```
 
 ---

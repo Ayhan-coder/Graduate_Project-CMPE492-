@@ -1,0 +1,101 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+def phoneHost = providers.gradleProperty('studioLanHost').orElse('').get()
+def phonePort = providers.gradleProperty('studioLanPort').orElse('17861').get()
+def certificatePath = providers.gradleProperty('studioLanCertificate').getOrNull()
+def phoneCertificate = certificatePath ? file(certificatePath) : null
+if (phoneHost || phoneCertificate) {
+    def octets = phoneHost.tokenize('.')
+    if (!(phoneHost ==~ /[0-9]{1,3}(\.[0-9]{1,3}){3}/) || octets.any { it.toInteger() > 255 } ||
+        !(octets[0] == '10' || octets[0..1] == ['192', '168'] ||
+            (octets[0] == '172' && (16..31).contains(octets[1].toInteger()))) ||
+        !(phonePort ==~ /[0-9]{1,5}/) || !(1..65535).contains(phonePort.toInteger()) || !phoneCertificate?.isFile()) {
+        throw new GradleException('Set studioLanHost to a private Wi-Fi IPv4 address and studioLanCertificate to the pairing CA.')
+    }
+}
+
+def networkResources = layout.buildDirectory.dir('generated/studioNetwork/res')
+def generateStudioNetwork = tasks.register('generateStudioNetwork') {
+    inputs.property('phoneHost', phoneHost)
+    if (phoneCertificate) inputs.file(phoneCertificate)
+    outputs.dir(networkResources)
+
+    doLast {
+        def output = networkResources.get().asFile
+        def rawCertificate = new File(output, 'raw/studio_pair_certificate.pem')
+        if (phoneHost) {
+            rawCertificate.parentFile.mkdirs()
+            rawCertificate.bytes = phoneCertificate.bytes
+        } else if (rawCertificate.exists()) {
+            rawCertificate.delete()
+        }
+        def config = new File(output, 'xml/studio_network.xml')
+        config.parentFile.mkdirs()
+        def phoneDomain = phoneHost ? """
+    <domain-config cleartextTrafficPermitted="false">
+        <domain>${phoneHost}</domain>
+        <trust-anchors><certificates src="@raw/studio_pair_certificate" /></trust-anchors>
+    </domain-config>""" : ''
+        config.text = """<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>localhost</domain>
+    </domain-config>${phoneDomain}
+</network-security-config>
+"""
+    }
+}
+
+def evrenApiKey = ''
+def evrenBaseUrl = 'https://evren-llmapi.ssyz.org.tr/v1'
+[file('../../../experiments/.env'), file('../../../.env')].each { envFile ->
+    if (envFile.isFile()) {
+        envFile.readLines('UTF-8').each { line ->
+            def s = line.trim()
+            if (s.startsWith('EVREN_API_KEY=') && !evrenApiKey) {
+                evrenApiKey = s.substring('EVREN_API_KEY='.length()).trim().replaceAll('^["\']|["\']$', '')
+            } else if (s.startsWith('EVREN_BASE_URL=')) {
+                def u = s.substring('EVREN_BASE_URL='.length()).trim().replaceAll('^["\']|["\']$', '')
+                if (u) evrenBaseUrl = u
+            }
+        }
+    }
+}
+
+android {
+    namespace 'edu.boun.cmpe492.edutermstudio'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'edu.boun.cmpe492.edutermstudio'
+        minSdk 24
+        targetSdk 35
+        versionCode 4
+        versionName '2.1-evren'
+        buildConfigField 'String', 'PHONE_STUDIO_URL', phoneHost ? '"https://' + phoneHost + ':' + phonePort + '/"' : '""'
+        buildConfigField 'String', 'EVREN_API_KEY', '"' + evrenApiKey.replace('\\', '\\\\').replace('"', '\\"') + '"'
+        buildConfigField 'String', 'EVREN_BASE_URL', '"' + evrenBaseUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    }
+
+    buildFeatures { buildConfig true }
+    sourceSets.main.res.srcDir(networkResources)
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+tasks.named('preBuild') { dependsOn(generateStudioNetwork) }
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}

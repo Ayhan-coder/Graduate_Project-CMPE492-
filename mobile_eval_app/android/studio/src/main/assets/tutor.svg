@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs><radialGradient id="badge" cx=".34" cy=".16" r=".88"><stop stop-color="#9585ff"/><stop offset=".6" stop-color="#5946da"/><stop offset="1" stop-color="#36248c"/></radialGradient></defs>
+  <circle cx="50" cy="50" r="50" fill="url(#badge)"/>
+
+  <defs>
+    <radialGradient id="tutorShell" cx=".38" cy=".15" r=".87">
+      <stop stop-color="#fff"/>
+      <stop offset=".6" stop-color="#f2f6ff"/>
+      <stop offset="1" stop-color="#abbafa"/>
+    </radialGradient>
+    <linearGradient id="tutorVisor" x2=".3" y2="1">
+      <stop stop-color="#293770"/>
+      <stop offset="1" stop-color="#0c1135"/>
+    </linearGradient>
+    <linearGradient id="tutorCover" x2="0" y2="1">
+      <stop stop-color="#ffdf69"/>
+      <stop offset="1" stop-color="#ff9238"/>
+    </linearGradient>
+  </defs>
+
+  <!-- A small star and the reading lamp on the antenna -->
+  <path class="tutor-star" fill="#ffea97" d="M78 13Q79 21 86 22Q79 23 78 31Q77 23 70 22Q77 21 78 13"/>
+  <path fill="#fff" d="M18 22Q19 27 23 28Q19 29 18 34Q17 29 13 28Q17 27 18 22"/>
+  <g class="tutor-head">
+    <path d="M50 26V16" stroke="#d4e5ff" stroke-width="3.5"/>
+    <circle cx="50" cy="14" r="5.5" fill="url(#tutorCover)"/>
+    <circle cx="48.5" cy="12.5" r="1.8" fill="#fff7ca"/>
+    <rect x="11" y="42" width="78" height="17" rx="8.5" fill="#a6b8ff"/>
+    <rect x="17" y="23" width="66" height="48" rx="22" fill="url(#tutorShell)"/>
+    <rect x="23" y="31" width="54" height="34" rx="16" fill="url(#tutorVisor)"/>
+    <path d="M29 40Q33 33 43 34H57" fill="none" stroke="#7585c7" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>
+    <g class="bot-eyes" fill="#67edff">
+      <rect x="34.5" y="41" width="7" height="12" rx="3.5"/>
+      <rect x="58.5" y="41" width="7" height="12" rx="3.5"/>
+      <circle cx="37.5" cy="44" r="1.65" fill="white"/>
+      <circle cx="61.5" cy="44" r="1.65" fill="white"/>
+    </g>
+    <path d="M45 54Q50 60 55 54" fill="none" stroke="#a1f5ff" stroke-width="2.7" stroke-linecap="round"/>
+    <path d="M32 55h4m28 0h4" stroke="#ff98bd" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+
+  <!-- Open book and hands -->
+  <path d="M24 64Q38 62 50 70Q62 62 76 64L73 81L50 88L27 81Z" fill="#fff9dd" stroke="#5142b5" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M21 68Q35 67 50 74Q65 67 79 68L76 85Q63 85 50 91Q37 85 24 85Z" fill="url(#tutorCover)" stroke="#db772b" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M50 74V90" stroke="#e98030" stroke-width="2.5"/>
+  <g fill="url(#tutorShell)">
+    <rect x="17" y="71" width="13" height="12" rx="6" transform="rotate(20 23 77)"/>
+    <rect x="70" y="71" width="13" height="12" rx="6" transform="rotate(-20 77 77)"/>
+  </g>
+</svg>
