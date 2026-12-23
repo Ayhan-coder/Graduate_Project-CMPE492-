@@ -280,13 +280,13 @@ def run_gui() -> None:
     tk.Label(
         header,
         text="Boğaziçi University CMPE 492 • Single-click launcher for Studio, Audit Tools, Deliverables & Checks",
-        font=("Segoe UI", 9.5), fg=MUTED, bg=BG, anchor="w"
+        font=("Segoe UI", 10), fg=MUTED, bg=BG, anchor="w"
     ).pack(fill="x", pady=(2, 0))
 
     # Section 1: Interactive Applications
     sec1 = tk.Frame(root, bg=BG, padx=22)
     sec1.pack(fill="x", pady=(4, 8))
-    tk.Label(sec1, text="INTERACTIVE APPLICATIONS", font=("Segoe UI", 8.5, "bold"), fg="#818cf8", bg=BG).pack(anchor="w", pady=(0, 6))
+    tk.Label(sec1, text="INTERACTIVE APPLICATIONS", font=("Segoe UI", 9, "bold"), fg="#818cf8", bg=BG).pack(anchor="w", pady=(0, 6))
 
     for app in APPS:
         card = tk.Frame(sec1, bg=CARD, highlightbackground=CARD_BORDER, highlightthickness=1, padx=14, pady=10)
@@ -302,7 +302,7 @@ def run_gui() -> None:
         ).pack(side="left", padx=(8, 0))
         tk.Label(left, text=app["subtitle"], font=("Segoe UI", 9), fg=MUTED, bg=CARD, anchor="w").pack(anchor="w", pady=(2, 0))
         btn = tk.Button(
-            card, text="Launch", width=11, font=("Segoe UI", 9.5, "bold"),
+            card, text="Launch", width=11, font=("Segoe UI", 10, "bold"),
             fg="#ffffff", bg=app["accent"], activebackground=app["accent"], activeforeground="#ffffff",
             relief="flat", cursor="hand2", pady=6,
             command=lambda a=app: toggle_app(a),
@@ -313,7 +313,7 @@ def run_gui() -> None:
     # Section 2: Final Deliverables
     sec2 = tk.Frame(root, bg=BG, padx=22)
     sec2.pack(fill="x", pady=(6, 8))
-    tk.Label(sec2, text="FINAL DELIVERABLES & DOCS", font=("Segoe UI", 8.5, "bold"), fg="#38bdf8", bg=BG).pack(anchor="w", pady=(0, 6))
+    tk.Label(sec2, text="FINAL DELIVERABLES & DOCS", font=("Segoe UI", 9, "bold"), fg="#38bdf8", bg=BG).pack(anchor="w", pady=(0, 6))
     doc_row = tk.Frame(sec2, bg=BG)
     doc_row.pack(fill="x")
     for label, target in DELIVERABLES:
@@ -328,7 +328,7 @@ def run_gui() -> None:
     # Section 3: Environment & Utilities
     sec3 = tk.Frame(root, bg=BG, padx=22)
     sec3.pack(fill="x", pady=(4, 8))
-    tk.Label(sec3, text="ENVIRONMENT & UTILITIES", font=("Segoe UI", 8.5, "bold"), fg="#34d399", bg=BG).pack(anchor="w", pady=(0, 6))
+    tk.Label(sec3, text="ENVIRONMENT & UTILITIES", font=("Segoe UI", 9, "bold"), fg="#34d399", bg=BG).pack(anchor="w", pady=(0, 6))
     chk_row = tk.Frame(sec3, bg=BG)
     chk_row.pack(fill="x")
     for item in CHECKS:
@@ -345,9 +345,9 @@ def run_gui() -> None:
     ).pack(side="left", padx=(6, 0))
 
     # Live Console
-    sec4 = tk.Frame(root, bg=BG, padx=22, pady=(4, 16))
-    sec4.pack(fill="both", expand=True)
-    tk.Label(sec4, text="LIVE OUTPUT", font=("Segoe UI", 8.5, "bold"), fg=MUTED, bg=BG).pack(anchor="w", pady=(0, 4))
+    sec4 = tk.Frame(root, bg=BG, padx=22)
+    sec4.pack(fill="both", expand=True, pady=(4, 16))
+    tk.Label(sec4, text="LIVE OUTPUT", font=("Segoe UI", 9, "bold"), fg=MUTED, bg=BG).pack(anchor="w", pady=(0, 4))
     console = scrolledtext.ScrolledText(
         sec4, height=10, bg="#060a14", fg="#cbd5e1", insertbackground=FG,
         font=("Consolas", 9), relief="flat", state="disabled", wrap="word"
