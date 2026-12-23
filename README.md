@@ -154,8 +154,8 @@ Initial physical-GPU measurements on **NVIDIA GeForce RTX 5060 Laptop GPU (8,151
 ├── scripts/                      # Report aggregation & utility tools (`report_tools/`)
 ├── docs/                         # Project docs, weekly schedule & midterm archive
 ├── wiki/                         # Project Wiki markdown sources
-├── run_EdutermAI.bat             # 1-Click launcher for EduTerm AI Local Studio
-├── run_asr_gold_tool.bat         # 1-Click launcher for Dual-Model ASR Gold Studio
+├── Start_EduTerm_Hub.bat         # 1-Click Reviewer & Jury Launcher Hub (launches everything from one UI)
+├── EduTerm_Launcher.py           # Cross-platform Tkinter/CLI Launcher Hub (Studio, Audit Tools, PDFs, Checks)
 └── LICENSE                       # MIT Open-Source License
 ```
 
@@ -193,13 +193,16 @@ python experiments/rag/eval_corporate_rag.py
 python experiments/rag/domain_rag_extractor.py
 ```
 
-### 4. Interactive Local Demo Studio
-Launch the full interactive studio with GUI, explainer animations, and exam generator:
+### 4. Interactive Local Demo Studio & Reviewer Hub
+Launch **everything from one place** (EduTerm AI Studio, Dual-Model ASR Gold Studio, Terminology Annotator, Final Report/Poster PDFs, and environment checks):
 ```bash
-# Windows 1-Click launcher:
-run_EdutermAI.bat
+# Windows 1-Click Reviewer Hub:
+Start_EduTerm_Hub.bat
 
-# Or directly via Python:
+# Cross-platform (Windows / macOS / Linux):
+python EduTerm_Launcher.py
+
+# Or launch the main Web Studio directly:
 python experiments/run_gui.py
 # Opens browser at http://localhost:7860
 ```
