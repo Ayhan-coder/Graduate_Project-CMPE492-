@@ -1,0 +1,14 @@
+{
+  "name": "eduterm-ai-desktop",
+  "productName": "EduTerm AI",
+  "version": "1.0.0",
+  "description": "EduTerm AI — Bilingual Lecture Scaffolding, Concept DAG, Socratic Tutor & Manimator Desktop Studio",
+  "author": "Ali Ayhan Gunder",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "node build.mjs"
+  }
+}

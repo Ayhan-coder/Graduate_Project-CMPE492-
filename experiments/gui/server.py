@@ -30,7 +30,7 @@ logger = logging.getLogger("eduterm.gui")
 
 import torch
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from evren_llm import is_evren_model
@@ -113,7 +113,96 @@ VIDEO_MIME_TYPES = {
 }
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB limit
 
-app = FastAPI(title="EduTerm AI Web GUI", version="1.0.0")
+app = FastAPI(title="EduTerm AI Web GUI", version="2.2.0")
+
+# ── Microsoft Store / Consumer Mode: Daily Free Quota (15/day) + Local BYOK Key ──
+CONSUMER_MODE = os.environ.get("EDUTERM_CONSUMER_MODE") == "1"
+FREE_DAILY_LIMIT = 15
+_QUOTA_LOCK = threading.Lock()
+_QUOTA_GATED_PATHS = {
+    "/api/process-youtube",
+    "/api/process-upload",
+    "/api/socratic-chat",
+    "/api/manimator/generate",
+    "/api/helper-slide",
+}
+
+
+def _app_data_dir() -> Path:
+    d = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "EduTerm AI"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _load_user_api_key() -> str:
+    p = _app_data_dir() / "user_api.json"
+    if p.exists():
+        try:
+            return str(json.loads(p.read_text(encoding="utf-8")).get("api_key") or "").strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _save_user_api_key(key: str) -> None:
+    p = _app_data_dir() / "user_api.json"
+    clean = (key or "").strip()
+    if clean:
+        p.write_text(json.dumps({"api_key": clean}, ensure_ascii=False), encoding="utf-8")
+        os.environ["EDUTERM_USER_API_KEY"] = clean
+    else:
+        p.unlink(missing_ok=True)
+        os.environ.pop("EDUTERM_USER_API_KEY", None)
+
+
+def _get_quota_state() -> dict:
+    from datetime import date
+    today = date.today().isoformat()
+    has_key = bool(_load_user_api_key())
+    p = _app_data_dir() / "quota.json"
+    used = 0
+    if p.exists():
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if d.get("day") == today:
+                used = int(d.get("used") or 0)
+        except Exception:
+            used = 0
+    return {
+        "day": today,
+        "used": used,
+        "limit": FREE_DAILY_LIMIT,
+        "remaining": max(0, FREE_DAILY_LIMIT - used),
+        "has_custom_key": has_key,
+        "consumer_mode": CONSUMER_MODE,
+    }
+
+
+def _try_consume_quota() -> tuple[bool, dict]:
+    with _QUOTA_LOCK:
+        st = _get_quota_state()
+        if not CONSUMER_MODE or st["has_custom_key"]:
+            return True, st
+        if st["used"] >= FREE_DAILY_LIMIT:
+            return False, st
+        new_used = st["used"] + 1
+        p = _app_data_dir() / "quota.json"
+        p.write_text(json.dumps({"day": st["day"], "used": new_used}), encoding="utf-8")
+        st["used"] = new_used
+        st["remaining"] = max(0, FREE_DAILY_LIMIT - new_used)
+        return True, st
+
+
+@app.middleware("http")
+async def consumer_quota_middleware(request: Request, call_next):
+    if CONSUMER_MODE and request.method == "POST" and request.url.path in _QUOTA_GATED_PATHS:
+        ok, st = _try_consume_quota()
+        if not ok:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "QUOTA_EXCEEDED", "quota": st},
+            )
+    return await call_next(request)
 
 
 @app.on_event("startup")
@@ -347,6 +436,21 @@ def health():
     return {"ok": True, "service": "eduterm"}
 
 
+class UserApiKeyRequest(BaseModel):
+    api_key: str = ""
+
+
+@app.get("/api/quota")
+def get_quota():
+    return _get_quota_state()
+
+
+@app.post("/api/user-api-key")
+def set_user_api_key(req: UserApiKeyRequest):
+    _save_user_api_key(req.api_key)
+    return {"ok": True, "quota": _get_quota_state()}
+
+
 @app.get("/api/system-info")
 def system_info():
     cuda = torch.cuda.is_available()
@@ -357,6 +461,8 @@ def system_info():
         "gpu": gpu,
         "vram_gb": vram_gb,
         "torch_version": torch.__version__,
+        "consumer_mode": CONSUMER_MODE,
+        "quota": _get_quota_state(),
     }
 
 

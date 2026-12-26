@@ -179,21 +179,58 @@ def accept_evren_terms(api_key: Optional[str] = None) -> bool:
 
 _OPENAI_CLIENT = None
 _LAST_CLIENT_KEY = None
+_LAST_CLIENT_BASE = None
 
 
-def get_evren_client(api_key: Optional[str] = None):
-    """Return a configured OpenAI client pointed at the EVREN API."""
-    global _OPENAI_CLIENT, _LAST_CLIENT_KEY
+def _user_api_key_file() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home())
+    return base / "EduTerm AI" / "user_api.json"
+
+
+def get_user_byok_key() -> str:
+    env_k = (os.environ.get("EDUTERM_USER_API_KEY") or "").strip()
+    if env_k:
+        return env_k
+    p = _user_api_key_file()
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            return str(data.get("api_key") or "").strip()
+        except Exception:
+            pass
+    return ""
+
+
+def resolve_byok_route(user_key: str) -> tuple[str, str, bool]:
+    """Auto-detect OpenAI-compatible base_url & default model from user's API key prefix."""
+    k = user_key.strip()
+    if k.startswith("evren-"):
+        return DEFAULT_EVREN_BASE_URL, "qwen3.8-flash-next", True
+    if k.startswith("sk-or-"):
+        return "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", False
+    if k.startswith("gsk_"):
+        return "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", False
+    if k.startswith("AIza"):
+        return "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", False
+    if k.startswith("sk-"):
+        return "https://api.openai.com/v1", "gpt-4o-mini", False
+    return get_evren_base_url(), "qwen3.8-flash-next", True
+
+
+def get_evren_client(api_key: Optional[str] = None, base_url: Optional[str] = None):
+    """Return a configured OpenAI client pointed at EVREN or the user's BYOK provider."""
+    global _OPENAI_CLIENT, _LAST_CLIENT_KEY, _LAST_CLIENT_BASE
     from openai import OpenAI
 
-    key = api_key or get_evren_api_key()
-    base_url = get_evren_base_url()
+    key = api_key or get_user_byok_key() or get_evren_api_key()
+    url = base_url or (resolve_byok_route(key)[0] if get_user_byok_key() and not api_key else get_evren_base_url())
 
-    if _OPENAI_CLIENT is not None and _LAST_CLIENT_KEY == key:
+    if _OPENAI_CLIENT is not None and _LAST_CLIENT_KEY == key and _LAST_CLIENT_BASE == url:
         return _OPENAI_CLIENT
 
-    _OPENAI_CLIENT = OpenAI(api_key=key, base_url=base_url)
+    _OPENAI_CLIENT = OpenAI(api_key=key, base_url=url)
     _LAST_CLIENT_KEY = key
+    _LAST_CLIENT_BASE = url
     return _OPENAI_CLIENT
 
 
@@ -218,15 +255,22 @@ def generate_evren(
     Raises RuntimeError when the platform produces no answer text, so an empty
     response can never be recorded as a finished experiment.
     """
-    target_model = normalize_evren_model_id(model_id)
-    client = get_evren_client()
+    user_key = get_user_byok_key()
+    if user_key:
+        byok_base, byok_model, is_evren_provider = resolve_byok_route(user_key)
+        target_model = normalize_evren_model_id(model_id) if is_evren_provider else byok_model
+        client = get_evren_client(api_key=user_key, base_url=byok_base)
+    else:
+        is_evren_provider = True
+        target_model = normalize_evren_model_id(model_id)
+        client = get_evren_client()
     if timeout_s is not None:
         client = client.with_options(timeout=timeout_s, max_retries=0)
     effort = (
         reasoning_effort
         or os.environ.get("EVREN_REASONING_EFFORT")
         or DEFAULT_EVREN_REASONING_EFFORT
-    ).strip()
+    ).strip() if is_evren_provider else ""
 
     messages = []
     if system_prompt:

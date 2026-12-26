@@ -120,8 +120,8 @@
       grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
     }
   </style>
-  <link rel="stylesheet" href="/static/style.css?v=3.9">
-  <link rel="stylesheet" href="/static/studio.css?v=2">
+  <link rel="stylesheet" href="/static/style.css?v=3.10">
+  <link rel="stylesheet" href="/static/studio.css?v=3">
 </head>
 <body>
   <div class="app-container">
@@ -139,6 +139,10 @@
           </div>
         </div>
         <div class="studio-utilities" id="systemPills">
+          <button type="button" class="pill pill-desktop-quota hidden" id="pillDesktopQuota" title="Günlük ücretsiz kullanım hakkı ve kendi API anahtarın">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="desktopQuotaText">15/15</span>
+          </button>
           <div class="pill pill-gpu" id="pillGpu">
             <span class="status-dot" aria-hidden="true"></span>
             <span id="gpuText">Donanım</span>
@@ -337,9 +341,9 @@
 
           <!-- Model Configuration -->
           <div class="config-section">
-            <h4>Models & Language</h4>
+            <h4 class="consumer-lang-heading">Models & Language</h4>
             <div class="form-row">
-              <div class="form-group">
+              <div class="form-group consumer-hide-model">
                 <label for="selectAsrModel">ASR Model</label>
                 <select id="selectAsrModel" class="custom-select">
                   <option value="openai/whisper-large-v3-turbo" selected>Whisper Large-v3 Turbo (Fastest, ~0.025 RTF)</option>
@@ -359,7 +363,7 @@
               </div>
             </div>
 
-            <div class="form-group">
+            <div class="form-group consumer-hide-model">
               <label for="selectLlmModel">Terminology Extraction LLM</label>
               <select id="selectLlmModel" class="custom-select">
                 <option value="Qwen/Qwen3.5-4B" selected>Qwen3.5-4B (Recommended for RTX 5060 • Fast • Zero Crash)</option>
@@ -1972,81 +1976,56 @@
     </div>
   </div>
 
-  <!-- Floating Waving AI Animatronic Mascot (Quick Socratic Tutor Trigger) -->
+  <!-- Quick access to the Socratic tutor -->
   <div class="ai-animatronic-widget" id="aiAnimatronicWidget" role="button" tabindex="0" title="Hocaya Sor (Sokratik AI Asistanı Aç)" aria-label="Sokratik AI Asistanına Sor">
-    <!-- Robotic Mascot Avatar with animated waving arm and blinking eyes -->
     <div class="animatronic-avatar">
-      <svg class="animatronic-svg" viewBox="0 0 100 100" width="68" height="68">
+      <svg class="animatronic-svg" viewBox="0 0 100 100" width="74" height="74" aria-hidden="true" focusable="false">
         <defs>
-          <linearGradient id="botHeadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#38bdf8"/>
-            <stop offset="50%" stop-color="#6366f1"/>
-            <stop offset="100%" stop-color="#a855f7"/>
+          <radialGradient id="tutorShell" cx=".38" cy=".15" r=".87">
+            <stop stop-color="#fff"/>
+            <stop offset=".6" stop-color="#f2f6ff"/>
+            <stop offset="1" stop-color="#abbafa"/>
+          </radialGradient>
+          <linearGradient id="tutorVisor" x2=".3" y2="1">
+            <stop stop-color="#293770"/>
+            <stop offset="1" stop-color="#0c1135"/>
           </linearGradient>
-          <linearGradient id="botVisorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#090d16"/>
-            <stop offset="100%" stop-color="#0f172a"/>
+          <linearGradient id="tutorCover" x2="0" y2="1">
+            <stop stop-color="#ffdf69"/>
+            <stop offset="1" stop-color="#ff9238"/>
           </linearGradient>
-          <filter id="glowFilter" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2" result="blur"/>
-            <feMerge>
-              <feMergeNode in="blur"/>
-              <feMergeNode in="SourceGraphic"/>
-            </feMerge>
-          </filter>
         </defs>
 
-        <!-- Floating Aura Glow Base -->
-        <ellipse cx="50" cy="88" rx="20" ry="4.5" class="bot-shadow"/>
-
-        <!-- Robot Body / Torso -->
-        <path d="M34 68 C34 58, 66 58, 66 68 L68 82 C68 85, 32 85, 32 82 Z" fill="url(#botHeadGrad)" class="bot-torso"/>
-        <!-- Chest Core Indicator -->
-        <circle cx="50" cy="73" r="3.5" fill="#38bdf8" filter="url(#glowFilter)" class="bot-core-light"/>
-
-        <!-- Left Arm (Resting) -->
-        <path d="M33 65 C26 69, 24 78, 27 82" stroke="url(#botHeadGrad)" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-        <circle cx="27" cy="82" r="3" fill="#818cf8"/>
-
-        <!-- Robot Head -->
-        <g class="bot-head-group">
-          <!-- Antenna -->
-          <line x1="50" y1="28" x2="50" y2="18" stroke="#818cf8" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="50" cy="15" r="4" fill="#f59e0b" filter="url(#glowFilter)" class="bot-antenna-beacon"/>
-
-          <!-- Head Shape -->
-          <rect x="25" y="26" width="50" height="38" rx="14" fill="url(#botHeadGrad)" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
-          <!-- Ear Bolt Decors -->
-          <rect x="21" y="38" width="5" height="14" rx="2.5" fill="#6366f1"/>
-          <rect x="74" y="38" width="5" height="14" rx="2.5" fill="#6366f1"/>
-
-          <!-- Dark Visor Display Screen -->
-          <rect x="30" y="32" width="40" height="26" rx="9" fill="url(#botVisorGrad)"/>
-
-          <!-- Digital Cyber Eyes (Blinking & Glowing) -->
-          <g class="bot-eyes" filter="url(#glowFilter)">
-            <ellipse cx="41" cy="45" rx="4.5" ry="5.5" fill="#38bdf8" class="bot-eye left-eye"/>
-            <ellipse cx="59" cy="45" rx="4.5" ry="5.5" fill="#38bdf8" class="bot-eye right-eye"/>
-            <circle cx="42.5" cy="43.5" r="1.5" fill="#ffffff"/>
-            <circle cx="60.5" cy="43.5" r="1.5" fill="#ffffff"/>
+        <!-- A small star and the reading lamp on the antenna -->
+        <path class="tutor-star" fill="#ffea97" d="M78 13Q79 21 86 22Q79 23 78 31Q77 23 70 22Q77 21 78 13"/>
+        <path fill="#fff" d="M18 22Q19 27 23 28Q19 29 18 34Q17 29 13 28Q17 27 18 22"/>
+        <g class="tutor-head">
+          <path d="M50 26V16" stroke="#d4e5ff" stroke-width="3.5"/>
+          <circle cx="50" cy="14" r="5.5" fill="url(#tutorCover)"/>
+          <circle cx="48.5" cy="12.5" r="1.8" fill="#fff7ca"/>
+          <rect x="11" y="42" width="78" height="17" rx="8.5" fill="#a6b8ff"/>
+          <rect x="17" y="23" width="66" height="48" rx="22" fill="url(#tutorShell)"/>
+          <rect x="23" y="31" width="54" height="34" rx="16" fill="url(#tutorVisor)"/>
+          <path d="M29 40Q33 33 43 34H57" fill="none" stroke="#7585c7" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>
+          <g class="bot-eyes" fill="#67edff">
+            <rect x="34.5" y="41" width="7" height="12" rx="3.5"/>
+            <rect x="58.5" y="41" width="7" height="12" rx="3.5"/>
+            <circle cx="37.5" cy="44" r="1.65" fill="white"/>
+            <circle cx="61.5" cy="44" r="1.65" fill="white"/>
           </g>
-
-          <!-- Cute Smile Curve -->
-          <path d="M44 52 Q50 55 56 52" stroke="#34d399" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.9"/>
+          <path d="M45 54Q50 60 55 54" fill="none" stroke="#a1f5ff" stroke-width="2.7" stroke-linecap="round"/>
+          <path d="M32 55h4m28 0h4" stroke="#ff98bd" stroke-width="2.6" stroke-linecap="round"/>
         </g>
 
-        <!-- Right Arm & Hand (WAVING ANIMATRONIC ARM) -->
-        <g class="bot-waving-arm">
-          <!-- Upper arm & forearm -->
-          <path d="M67 64 C76 58, 82 46, 79 38" stroke="url(#botHeadGrad)" stroke-width="5" stroke-linecap="round" fill="none"/>
-          <!-- Hand & Fingers waving -->
-          <circle cx="79" cy="36" r="4.5" fill="#f59e0b" filter="url(#glowFilter)"/>
-          <path d="M78 33 L76 27 M81 33 L82 26 M84 35 L89 31" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- Open book and hands -->
+        <path d="M24 64Q38 62 50 70Q62 62 76 64L73 81L50 88L27 81Z" fill="#fff9dd" stroke="#5142b5" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M21 68Q35 67 50 74Q65 67 79 68L76 85Q63 85 50 91Q37 85 24 85Z" fill="url(#tutorCover)" stroke="#db772b" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M50 74V90" stroke="#e98030" stroke-width="2.5"/>
+        <g fill="url(#tutorShell)">
+          <rect x="17" y="71" width="13" height="12" rx="6" transform="rotate(20 23 77)"/>
+          <rect x="70" y="71" width="13" height="12" rx="6" transform="rotate(-20 77 77)"/>
         </g>
       </svg>
-
-      <!-- Ambient status pulse ring -->
-      <span class="animatronic-live-ring"></span>
     </div>
   </div>
 
@@ -2062,6 +2041,31 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
   <!-- Mermaid.js (Open Source Presentation Diagram & Flowchart Engine) -->
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <script src="/static/app.js?v=3.2"></script>
+  <!-- Microsoft Store Consumer Mode: Daily Free Quota & Own API Key Modal -->
+  <div id="desktopQuotaModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dqModalTitle">
+    <div class="desktop-quota-card">
+      <div class="dq-head">
+        <h3 id="dqModalTitle">Günlük Ücretsiz Kullanım</h3>
+        <button type="button" class="dq-close" id="btnCloseDesktopQuota" aria-label="Kapat">✕</button>
+      </div>
+      <div class="dq-meter">
+        <div class="dq-meter-row">
+          <span>Kalan günlük hak</span>
+          <strong id="dqMeterVal">15 / 15</strong>
+        </div>
+        <div class="dq-bar" id="dqBar"><i style="width:100%"></i></div>
+      </div>
+      <p class="dq-desc" id="dqDesc">EduTerm AI kâr amacı gütmeyen ücretsiz bir eğitim projesidir. Günlük 15 ücretsiz yapay zekâ isteği yarın otomatik yenilenir. Beklemeden sınırsız devam etmek için kendi API anahtarınızı girebilirsiniz.</p>
+      <label class="dq-lbl" for="dqApiKeyInput">Kendi API Anahtarın (isteğe bağlı)</label>
+      <input id="dqApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="OpenAI (sk-…), Gemini (AIza…), Groq (gsk_…) veya OpenRouter">
+      <p class="dq-hint">Anahtar yalnızca bilgisayarınızda yerel olarak saklanır; sağlayıcı otomatik tanınır.</p>
+      <div class="dq-actions">
+        <button type="button" class="btn btn-outline hidden" id="btnDqClearKey">Anahtarı Kaldır</button>
+        <button type="button" class="btn btn-primary" id="btnDqSaveKey">Kaydet ve Devam Et</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=3.3"></script>
 </body>
 </html>

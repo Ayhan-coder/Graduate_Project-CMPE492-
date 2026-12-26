@@ -8409,3 +8409,53 @@ html[data-theme="light"] .animatronic-bubble .bubble-text {
 
 
 
+
+
+/* ── Microsoft Store / Consumer Mode (clean end-user UI + Quota/BYOK modal) ── */
+html.consumer-mode #pillGpu,
+html.consumer-mode #btnOpenPoster,
+html.consumer-mode .consumer-hide-model,
+html.consumer-mode .diagnostics-bar {
+  display: none !important;
+}
+html.consumer-mode #pillDesktopQuota {
+  display: inline-flex !important;
+}
+.pill-desktop-quota {
+  cursor: pointer;
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  gap: 6px;
+}
+.pill-desktop-quota.low {
+  color: #b91c1c !important;
+  border-color: rgba(185, 28, 28, 0.35) !important;
+  background: rgba(254, 226, 226, 0.85) !important;
+}
+.pill-desktop-quota.byok {
+  color: #166534 !important;
+  border-color: rgba(22, 101, 52, 0.35) !important;
+  background: rgba(220, 252, 231, 0.85) !important;
+}
+.desktop-quota-card {
+  width: min(460px, 92vw);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  border-radius: 18px;
+  padding: 20px 22px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+}
+.dq-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.dq-head h3 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.dq-close { border: none; background: transparent; color: inherit; font-size: 1.1rem; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+.dq-meter { padding: 12px 14px; border-radius: 12px; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.22); margin-bottom: 12px; }
+.dq-meter-row { display: flex; justify-content: space-between; font-size: 0.88rem; }
+.dq-bar { height: 7px; border-radius: 99px; background: rgba(148, 163, 184, 0.35); overflow: hidden; margin-top: 8px; }
+.dq-bar > i { display: block; height: 100%; background: linear-gradient(135deg, #6366f1, #4f46e5); border-radius: 99px; transition: width .25s ease; }
+.dq-bar.empty > i { background: #dc2626; }
+.dq-desc { font-size: 0.86rem; line-height: 1.5; opacity: 0.86; margin: 0 0 12px; }
+.dq-lbl { display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 6px; }
+#dqApiKeyInput { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1.5px solid #cbd5e1; font-size: 0.88rem; box-sizing: border-box; }
+.dq-hint { font-size: 0.76rem; opacity: 0.72; margin: 6px 0 0; }
+.dq-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

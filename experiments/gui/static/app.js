@@ -77,6 +77,13 @@ async function loadSystemInfo() {
     const data = await res.json();
     gpuEl.textContent = data.cuda ? "NVIDIA" : "CPU";
     setUiBinding(pillGpu, "title", data.cuda ? `${data.gpu} (${data.vram_gb} GB VRAM)` : "CPU modu");
+    if (data.consumer_mode) {
+      document.documentElement.classList.add("consumer-mode");
+      const h = document.querySelector(".consumer-lang-heading");
+      if (h) h.textContent = "Ders Dili";
+      if (data.quota) updateDesktopQuotaUI(data.quota);
+      initDesktopQuotaModal();
+    }
     pillGpu.querySelector(".status-dot").classList.toggle("online", Boolean(data.cuda));
   } catch (err) {
     console.error("System info error:", err);
@@ -6419,3 +6426,115 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 })();
+
+
+// ── Microsoft Store / Consumer Mode: Daily Free Quota & BYOK Modal ──
+let _dqInitialized = false;
+let _dqState = { used: 0, limit: 15, remaining: 15, has_custom_key: false };
+
+function updateDesktopQuotaUI(q) {
+  if (!q) return;
+  _dqState = q;
+  const pill = document.getElementById("pillDesktopQuota");
+  const txt = document.getElementById("desktopQuotaText");
+  if (!pill || !txt) return;
+  pill.classList.remove("hidden");
+  pill.classList.toggle("byok", !!q.has_custom_key);
+  pill.classList.toggle("low", !q.has_custom_key && q.remaining <= 3);
+  txt.textContent = q.has_custom_key ? "∞ API" : `${q.remaining}/${q.limit}`;
+}
+
+function openDesktopQuotaModal(exceeded = false) {
+  const modal = document.getElementById("desktopQuotaModal");
+  if (!modal) return;
+  const title = document.getElementById("dqModalTitle");
+  const desc = document.getElementById("dqDesc");
+  const val = document.getElementById("dqMeterVal");
+  const bar = document.getElementById("dqBar");
+  const clearBtn = document.getElementById("btnDqClearKey");
+  if (title) title.textContent = exceeded ? "Günlük Ücretsiz Limit Doldu" : "Günlük Ücretsiz Kullanım";
+  if (desc) {
+    desc.textContent = exceeded
+      ? "Bugünkü 15 ücretsiz yapay zekâ kullanım hakkınız doldu — yarın otomatik yenilenir. Beklemeden sınırsız devam etmek için aşağıya kendi API anahtarınızı girebilirsiniz."
+      : "EduTerm AI kâr amacı gütmeyen ücretsiz bir eğitim projesidir. Günlük 15 ücretsiz yapay zekâ isteği yarın otomatik yenilenir. Beklemeden sınırsız devam etmek için kendi API anahtarınızı girebilirsiniz.";
+  }
+  const hasKey = !!_dqState.has_custom_key;
+  if (val) val.textContent = hasKey ? "Sınırsız (Kendi API)" : `${_dqState.remaining} / ${_dqState.limit}`;
+  if (bar && bar.firstElementChild) {
+    const pct = hasKey ? 100 : Math.round((_dqState.remaining / Math.max(1, _dqState.limit)) * 100);
+    bar.classList.toggle("empty", !hasKey && _dqState.remaining === 0);
+    bar.firstElementChild.style.width = `${pct}%`;
+  }
+  if (clearBtn) clearBtn.classList.toggle("hidden", !hasKey);
+  modal.classList.remove("hidden");
+  modal.classList.add("active");
+}
+
+function closeDesktopQuotaModal() {
+  const modal = document.getElementById("desktopQuotaModal");
+  if (!modal) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("active");
+}
+
+function initDesktopQuotaModal() {
+  if (_dqInitialized) return;
+  _dqInitialized = true;
+  document.getElementById("pillDesktopQuota")?.addEventListener("click", () => openDesktopQuotaModal(false));
+  document.getElementById("btnCloseDesktopQuota")?.addEventListener("click", closeDesktopQuotaModal);
+  document.getElementById("desktopQuotaModal")?.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "desktopQuotaModal") closeDesktopQuotaModal();
+  });
+  document.getElementById("btnDqSaveKey")?.addEventListener("click", async () => {
+    const inp = document.getElementById("dqApiKeyInput");
+    const key = (inp?.value || "").trim();
+    const res = await fetch("/api/user-api-key", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: key }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.quota) updateDesktopQuotaUI(d.quota);
+      closeDesktopQuotaModal();
+      if (typeof showToast === "function") {
+        showToast(key ? "Kendi API anahtarınız kaydedildi — sınırsız mod aktif" : "Güncellendi", "success");
+      }
+    }
+  });
+  document.getElementById("btnDqClearKey")?.addEventListener("click", async () => {
+    const res = await fetch("/api/user-api-key", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: "" }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.quota) updateDesktopQuotaUI(d.quota);
+      const inp = document.getElementById("dqApiKeyInput");
+      if (inp) inp.value = "";
+      closeDesktopQuotaModal();
+      if (typeof showToast === "function") showToast("Kendi API anahtarınız kaldırıldı", "info");
+    }
+  });
+
+  // Auto-intercept HTTP 429 QUOTA_EXCEEDED and refresh quota counter on AI calls
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const resp = await origFetch(...args);
+    const url = typeof args[0] === "string" ? args[0] : (args[0]?.url || "");
+    if (resp.status === 429 && url.includes("/api/")) {
+      try {
+        const clone = resp.clone();
+        const data = await clone.json();
+        if (data?.detail === "QUOTA_EXCEEDED") {
+          if (data.quota) updateDesktopQuotaUI(data.quota);
+          openDesktopQuotaModal(true);
+        }
+      } catch (_) {}
+    } else if (resp.ok && /\/api\/(process-youtube|process-upload|socratic-chat|manimator\/generate|helper-slide)/.test(url)) {
+      origFetch("/api/quota").then((r) => (r.ok ? r.json() : null)).then((q) => { if (q) updateDesktopQuotaUI(q); }).catch(() => {});
+    }
+    return resp;
+  };
+}
