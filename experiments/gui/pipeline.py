@@ -319,7 +319,6 @@ def get_youtube_info(url: str) -> dict:
             "quiet": True,
             "no_warnings": True,
             "noplaylist": True,
-            "extractor_args": {"youtube": {"player_client": ["mweb", "android", "web"]}},
             "socket_timeout": 8,
         }
         node_bin = shutil.which("node")
@@ -440,16 +439,17 @@ def download_youtube_audio(
     temp_stem = TEMP_DIR / f"yt_{int(time.time() * 1000)}"
     target_url = f"https://www.youtube.com/watch?v={video_id}"
 
-    # Build yt-dlp command using active python interpreter
+    # Build yt-dlp command using active python interpreter (use modern default clients)
     cmd = [
         sys.executable,
         "-m",
         "yt_dlp",
         "--no-playlist",
+        "--no-update",
         "-f",
         "ba/b",
-        "--extractor-args",
-        "youtube:player_client=mweb,android,web",
+        "--remote-components",
+        "ejs:github",
     ]
 
     node_bin = shutil.which("node")
@@ -656,6 +656,14 @@ def get_or_load_whisper(
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.float16 if device == "cuda" else torch.float32
 
+    # On CPU-only machines, downscale heavy Large Whisper models to Whisper Base (74M)
+    # so transcription finishes in seconds instead of minutes.
+    if device == "cpu" and "large" in (model_id or "").lower():
+        logger.info("CPU-only mode: downscaling ASR model %s -> openai/whisper-base", model_id)
+        model_id = "openai/whisper-base"
+        if progress_cb:
+            progress_cb("CPU modu algılandı: hızlı transkripsiyon için Whisper Base (74M) kullanılıyor...")
+
     if get_free_vram_mb() < 2500:
         try:
             clear_llm_cache()
@@ -719,6 +727,14 @@ def transcribe_audio(
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.float16 if device == "cuda" else torch.float32
+
+    # On CPU-only machines, downscale heavy Large Whisper models to Whisper Base (74M)
+    # so transcription finishes in seconds instead of minutes.
+    if device == "cpu" and "large" in (model_id or "").lower():
+        logger.info("CPU-only mode: downscaling ASR model %s -> openai/whisper-base", model_id)
+        model_id = "openai/whisper-base"
+        if progress_cb:
+            progress_cb("CPU modu algılandı: hızlı transkripsiyon için Whisper Base (74M) kullanılıyor...")
 
     packed = _WHISPER_CACHE.get(model_id)
     if packed is None:
@@ -928,6 +944,30 @@ def extract_terms(
         }
 
     is_evren = is_evren_model(model_id)
+    # On CPU-only machines, heavy 4B/7B/8B/9B local CUDA models take 15+ minutes or hang.
+    # Automatically route to EVREN Cloud (H200, ~5s) if configured, else ultra-light 0.5B SLM.
+    if not is_evren and not torch.cuda.is_available():
+        low = (model_id or "").lower()
+        is_heavy_local = any(tag in low for tag in ("4b", "7b", "8b", "9b", "14b", "gemma-4", "llama"))
+        if is_heavy_local:
+            has_evren_key = False
+            try:
+                from evren_llm import get_evren_api_key
+                has_evren_key = bool(get_evren_api_key())
+            except Exception:
+                has_evren_key = False
+            if has_evren_key:
+                logger.info("CPU-only mode: auto-routing %s -> evren/qwen3.8-flash-next", model_id)
+                model_id = "evren/qwen3.8-flash-next"
+                is_evren = True
+                if progress_cb:
+                    progress_cb("CPU modu algılandı: hızlı terim çıkarma için EVREN Qwen 3.8 Flash kullanılıyor...")
+            else:
+                logger.info("CPU-only offline mode: downscaling %s -> Qwen/Qwen2.5-0.5B-Instruct", model_id)
+                model_id = "Qwen/Qwen2.5-0.5B-Instruct"
+                if progress_cb:
+                    progress_cb("CPU modu algılandı: hızlı çevrimdışı analiz için Qwen2.5-0.5B SLM kullanılıyor...")
+
     if is_evren:
         if progress_cb:
             progress_cb(f"Extracting domain terms with {model_id} (EVREN Cloud H200)...")
@@ -942,10 +982,12 @@ def extract_terms(
                 clear_asr_cache()
 
             if progress_cb:
-                progress_cb(f"Extracting domain terms with {model_id} (4-bit GPU)...")
+                mode_lbl = "4-bit GPU" if torch.cuda.is_available() else "CPU SLM"
+                progress_cb(f"Extracting domain terms with {model_id} ({mode_lbl})...")
         else:
             if progress_cb:
-                progress_cb(f"Reusing resident {model_id} (4-bit GPU)...")
+                mode_lbl = "4-bit GPU" if torch.cuda.is_available() else "CPU SLM"
+                progress_cb(f"Reusing resident {model_id} ({mode_lbl})...")
 
     if is_cancelled and is_cancelled():
         clear_gpu_memory()

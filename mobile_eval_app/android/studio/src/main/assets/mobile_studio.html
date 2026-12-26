@@ -785,6 +785,35 @@ html:not([data-theme="light"]) .bloom, html:not([data-theme="light"]) .cor-bloom
 .chat-input-row .inp { border-radius: 16px; min-height: 50px; }
 .send-btn { width: 49px; height: 49px; border-radius: 16px; }
 .send-btn svg { width: 21px; height: 21px; }
+
+/* ---------- Quota & Own API Key Modal (Play Store Clean UX) ---------- */
+.pill-quota { font-family: var(--font-mono); font-size: 10.5px; gap: 5px; padding: 0 10px; }
+.pill-quota.low { color: var(--warn-ink); border-color: color-mix(in srgb, var(--warn-ink) 38%, var(--border)); background: var(--warn-bg); }
+.pill-quota.byok { color: var(--ok-ink); border-color: color-mix(in srgb, var(--ok-ink) 35%, var(--border)); background: var(--ok-bg); }
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 110; background: rgba(10, 13, 25, .62);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 16px var(--gut) calc(16px + var(--sab, 0px));
+  backdrop-filter: blur(4px);
+}
+@media (min-width: 560px) { .modal-backdrop { align-items: center; } }
+.modal-sheet {
+  width: 100%; max-width: 460px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 22px; padding: 18px 18px 16px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .38); animation: fadeUp .18s ease;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.modal-title { font-family: var(--font-heading); font-size: 17px; font-weight: 700; margin: 0; }
+.quota-meter {
+  padding: 11px 13px; border-radius: 13px; background: var(--soft); border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.quota-meter-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 650; }
+.quota-bar { height: 7px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 7px; }
+.quota-bar > i { display: block; height: 100%; background: var(--btn-bg); border-radius: 99px; transition: width .25s ease; }
+.quota-bar.empty > i { background: var(--warn-ink); }
+.modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+.modal-actions .btn-primary { flex: 1; }
 @media (prefers-reduced-motion: reduce) {
   .panel.active, .tdots i, .pill-evren.pending .status-dot { animation: none; }
   * { transition: none !important; }
@@ -804,9 +833,10 @@ html:not([data-theme="light"]) .bloom, html:not([data-theme="light"]) .cor-bloom
     </div>
   </div>
   <div class="mast-utils">
-    <button id="evrenPill" class="pill pill-evren" type="button" data-i18n-aria="evrenPillAria" aria-label="EVREN bağlantı ayarları">
-      <span class="status-dot"></span><span id="evrenPillText">EVREN</span>
+    <button id="quotaPill" class="pill pill-quota" type="button" data-i18n-aria="quotaPillAria" aria-label="Günlük kullanım hakkı">
+      <span class="status-dot"></span><span id="quotaPillText">15/15</span>
     </button>
+    <button id="evrenPill" class="pill pill-evren" type="button" hidden><span class="status-dot"></span><span id="evrenPillText"></span></button>
     <button id="btnLang" class="pill pill-lang" type="button" data-i18n-aria="langAria" aria-label="Dili değiştir">
       <span id="langOptTr" class="lang-opt on">TR</span><span class="lang-sep">/</span><span id="langOptEn" class="lang-opt">EN</span>
     </button>
@@ -965,9 +995,9 @@ html:not([data-theme="light"]) .bloom, html:not([data-theme="light"]) .cor-bloom
         </div>
       </div>
       <p id="mediaHint" class="hint" style="margin:10px 0 0" data-i18n="mediaHint" hidden></p>
-      <div class="grid-2">
-        <div>
-          <label class="field-lbl" for="studioModelSelect" data-i18n="modelLbl">EVREN Modeli</label>
+      <div class="grid-2" style="grid-template-columns:1fr">
+        <div hidden>
+          <label class="field-lbl" for="studioModelSelect" data-i18n="modelLbl"></label>
           <select id="studioModelSelect" class="inp"></select>
         </div>
         <div>
@@ -1104,8 +1134,8 @@ html:not([data-theme="light"]) .bloom, html:not([data-theme="light"]) .cor-bloom
   <section class="panel" id="panel-manimator" data-panel="manimator">
     <div class="studio-card">
       <div class="card-head">
-        <div class="card-head-l"><h2 class="card-title" data-i18n="manimTitle">Manimator Animasyonlu Anlatım</h2></div>
-        <span class="soft-badge">EVREN + TTS</span>
+        <div class="card-head-l"><h2 class="card-title" data-i18n="manimTitle">Animasyonlu Anlatım</h2></div>
+        <span class="soft-badge" data-i18n="manimBadge">Sesli Mikro-Ders</span>
       </div>
       <p class="hint" data-i18n="manimHint"></p>
       <label class="field-lbl" for="manimTopicInput" data-i18n="manimTopicLbl">Takıldığın konu / terim</label>
@@ -1184,32 +1214,39 @@ html:not([data-theme="light"]) .bloom, html:not([data-theme="light"]) .cor-bloom
     </div>
   </section>
 
-  <!-- ===== EVREN ===== -->
-  <section class="panel" id="panel-evren" data-panel="evren">
-    <div class="studio-card">
-      <div class="card-head">
-        <div class="card-head-l"><h2 class="card-title" data-i18n="evrenTitle">EVREN Bulut Ayarları</h2></div>
-        <span class="soft-badge" id="modelBadge"></span>
-      </div>
-      <label class="field-lbl" for="evrenModelSelect" data-i18n="evrenModelLbl">Model</label>
-      <select id="evrenModelSelect" class="inp"></select>
-      <p class="hint" id="modelDesc" style="margin:6px 0 0"></p>
-      <label class="field-lbl" for="evrenKeyInput" data-i18n="evrenKeyLbl">API Anahtarı</label>
-      <input id="evrenKeyInput" class="inp" type="password" autocomplete="off" spellcheck="false" data-i18n-ph="evrenKeyPh">
-      <p class="hint" data-i18n="evrenKeyHint" style="margin:6px 0 0"></p>
-      <button id="btnPing" class="btn-primary" type="button" style="margin-top:11px">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <span data-i18n="pingBtn">Bağlantıyı Test Et</span>
-      </button>
-      <p id="pingStatus" class="status-line"></p>
-    </div>
-    <div class="studio-card">
-      <div class="kv-row"><span data-i18n="kvEndpoint">Uç nokta</span><code>https://evren-llmapi.ssyz.org.tr/v1</code></div>
-      <div class="kv-row"><span data-i18n="kvTimeout">Zaman aşımı</span><code>90 s</code></div>
-      <div class="kv-row"><span data-i18n="kvApp">Uygulama</span><code>v2.1-evren</code></div>
-    </div>
+  <!-- Hidden legacy settings container (not exposed to end users) -->
+  <section class="panel" id="panel-evren" data-panel="evren" hidden>
+    <select id="evrenModelSelect" hidden></select>
+    <span id="modelBadge" hidden></span><p id="modelDesc" hidden></p>
+    <input id="evrenKeyInput" type="hidden"><button id="btnPing" type="button" hidden></button><p id="pingStatus" hidden></p>
   </section>
 </main>
+
+<div id="quotaModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="quotaModalTitle">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h2 class="modal-title" id="quotaModalTitle" data-i18n="quotaTitle">Günlük Ücretsiz Kullanım</h2>
+      <button id="btnQuotaClose" class="watch-close" type="button" data-i18n-aria="closeEditor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="quota-meter">
+      <div class="quota-meter-row">
+        <span id="quotaMeterLabel" data-i18n="quotaRemainingLbl">Kalan günlük hak</span>
+        <span id="quotaMeterVal">15 / 15</span>
+      </div>
+      <div class="quota-bar" id="quotaBar"><i style="width:100%"></i></div>
+    </div>
+    <p class="hint" id="quotaDesc" data-i18n="quotaDesc"></p>
+    <label class="field-lbl" for="byokInput" data-i18n="byokLbl">Kendi API Anahtarın (isteğe bağlı)</label>
+    <input id="byokInput" class="inp" type="password" autocomplete="off" spellcheck="false" data-i18n-ph="byokPh">
+    <p class="hint" style="margin:6px 0 0;font-size:12px" data-i18n="byokHint"></p>
+    <div class="modal-actions">
+      <button id="btnByokClear" class="btn-outline" type="button" hidden data-i18n="byokClear">Anahtarı Kaldır</button>
+      <button id="btnByokSave" class="btn-primary" type="button" data-i18n="byokSave">Kaydet ve Devam Et</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -1289,6 +1326,7 @@ const I18N = {
     ytBadUrl: 'Geçerli bir YouTube bağlantısı girin.',
     ytErr: 'YouTube bilgisi alınamadı: {msg}',
     ytLoaded: 'Video bulundu: {title} — {author}',
+    ytLoadedWithCap: 'Video ve altyazı transkripti otomatik yüklendi: {title}',
     upTitle: 'Video veya ses dosyası seç',
     upSub: 'MP4, WebM, MP3, M4A • cihazdan yüklenir',
     upLoaded: 'Yüklendi: {name} ({size} MB)',
@@ -1300,14 +1338,14 @@ const I18N = {
     samplesLbl: 'Örnek dersler',
     sampleLoaded: 'Örnek yüklendi: {title}',
     extractBtn: 'Kavramları Çıkar',
-    extractBusy: 'EVREN kavramları çıkarıyor…',
-    extractDone: '{n} kavram çıkarıldı • {s}',
+    extractBusy: 'EduTerm AI kavramları çıkarıyor…',
+    extractDone: '{n} kavram çıkarıldı',
     extractEmpty: 'Transkriptten kavram çıkarılamadı. Daha uzun bir metinle tekrar deneyin.',
-    extractErr: 'Kavram çıkarılamadı: {msg}',
+    extractErr: 'Şu an bağlantı kurulamadı. Lütfen tekrar deneyin.',
     extractErrToast: 'Kavram çıkarma başarısız',
     extractDoneToast: '{n} kavram çıkarıldı',
     needTranscript: 'Önce bir transkript yapıştırın veya örnek seçin.',
-    parseErr: 'EVREN yanıtı işlenemedi. Lütfen tekrar deneyin.',
+    parseErr: 'Yanıt işlenemedi. Lütfen tekrar deneyin.',
     termsTitle: 'Kavramlar', nTerms: '{n} kavram', prereqLbl: 'Önkoşul',
     actListen: 'Dinle', actStop: 'Durdur', actCopy: 'Kopyala',
     copiedTerm: 'Panoya kopyalandı: {term}',
@@ -1326,16 +1364,17 @@ const I18N = {
     quick2: 'Bunu basit bir örnekle anlatır mısın?',
     quick3: 'Bu kavram nerede kullanılır?',
     quick4: 'Sınavda çıkacak cevabı doğrudan ver',
-    manimTitle: 'Manimator Animasyonlu Anlatım',
-    manimHint: 'Takıldığın kavram için EVREN 3 sahneli bir mikro-ders üretir; anlatım cihazın Türkçe/İngilizce sesiyle okunur.',
+    manimTitle: 'Animasyonlu Mikro-Ders',
+    manimBadge: 'Sesli Mikro-Ders',
+    manimHint: 'Takıldığın kavram için 3 sahneli bir mikro-ders üretilir; anlatım cihazın Türkçe/İngilizce sesiyle okunur.',
     manimTopicLbl: 'Takıldığın konu / terim',
     manimPh: 'Örn. Kazanılmış Değer Yönetimi (CPI & SPI)',
     manimDefaultTopic: 'Kazanılmış Değer Yönetimi (CPI & SPI)',
     manimBtn: 'Animasyonu Oluştur',
-    manimBusy: 'EVREN mikro-dersi senaryolaştırıyor…',
-    manimReady: 'Mikro-ders hazır • {s}',
-    manimErr: 'Mikro-ders üretilemedi: {msg}',
-    manimErrToast: 'Manimator başarısız',
+    manimBusy: 'Mikro-ders hazırlanıyor…',
+    manimReady: 'Mikro-ders hazır',
+    manimErr: 'Şu an mikro-ders üretilemedi. Lütfen tekrar deneyin.',
+    manimErrToast: 'Animasyon oluşturulamadı',
     manimTopicRequired: 'Önce takıldığın konuyu yaz.',
     manimKicker: 'MİKRO-DERS', manimConceptLbl: 'Hedef kavram',
     manimSpeak: 'Dinle', manimStop: 'Durdur',
@@ -1373,6 +1412,21 @@ const I18N = {
     stuckAskPrefix: '[{time}] ',
     returnVideoBtn: 'Videoya Dön ▶',
     watchVideoDefault: 'Ders Videosu',
+    quotaPillAria: 'Günlük kullanım hakkı ve kendi API anahtarın',
+    quotaTitle: 'Günlük Ücretsiz Kullanım',
+    quotaTitleExceeded: 'Günlük Ücretsiz Limit Doldu',
+    quotaRemainingLbl: 'Kalan günlük hak',
+    quotaUnlimited: 'Sınırsız (Kendi API)',
+    quotaDesc: 'EduTerm AI kâr amacı gütmeyen ücretsiz bir eğitim projesidir. Günlük 15 ücretsiz yapay zekâ isteği yarın otomatik yenilenir. Beklemeden sınırsız devam etmek için kendi API anahtarınızı girebilirsiniz.',
+    quotaDescExceeded: 'Bugünkü 15 ücretsiz kullanım hakkınız doldu — yarın otomatik yenilenir. Beklemeden sınırsız devam etmek için aşağıya kendi API anahtarınızı girebilirsiniz.',
+    byokLbl: 'Kendi API Anahtarın (isteğe bağlı)',
+    byokPh: 'OpenAI (sk-…), Gemini (AIza…), Groq (gsk_…) veya OpenRouter',
+    byokHint: 'Anahtar yalnızca cihazınızda saklanır; sağlayıcı otomatik tanınır.',
+    byokSave: 'Kaydet ve Devam Et',
+    byokClear: 'Anahtarı Kaldır',
+    byokSavedToast: 'Kendi API anahtarınız kaydedildi — sınırsız mod aktif',
+    byokClearedToast: 'Kendi API anahtarınız kaldırıldı — günlük ücretsiz moda dönüldü',
+    quotaErrToast: 'Günlük ücretsiz limit doldu',
   },
   en: {
     appTitle: 'EduTerm AI — Learning Studio',
@@ -1393,6 +1447,7 @@ const I18N = {
     ytBadUrl: 'Enter a valid YouTube link.',
     ytErr: 'Could not fetch YouTube metadata: {msg}',
     ytLoaded: 'Video found: {title} — {author}',
+    ytLoadedWithCap: 'Video & transcript loaded automatically: {title}',
     upTitle: 'Choose a video or audio file',
     upSub: 'MP4, WebM, MP3, M4A • loaded from device',
     upLoaded: 'Loaded: {name} ({size} MB)',
@@ -1404,14 +1459,14 @@ const I18N = {
     samplesLbl: 'Sample lessons',
     sampleLoaded: 'Sample loaded: {title}',
     extractBtn: 'Extract Terms',
-    extractBusy: 'EVREN is extracting terms…',
-    extractDone: '{n} terms extracted • {s}',
+    extractBusy: 'EduTerm AI is extracting terms…',
+    extractDone: '{n} terms extracted',
     extractEmpty: 'No terms could be extracted. Try again with a longer text.',
-    extractErr: 'Extraction failed: {msg}',
+    extractErr: 'Could not connect right now. Please try again.',
     extractErrToast: 'Term extraction failed',
     extractDoneToast: '{n} terms extracted',
     needTranscript: 'Paste a transcript or choose a sample first.',
-    parseErr: 'Could not process the EVREN response. Please try again.',
+    parseErr: 'Could not process the response. Please try again.',
     termsTitle: 'Terms', nTerms: '{n} terms', prereqLbl: 'Prereq',
     actListen: 'Listen', actStop: 'Stop', actCopy: 'Copy',
     copiedTerm: 'Copied to clipboard: {term}',
@@ -1430,16 +1485,17 @@ const I18N = {
     quick2: 'Can you explain it with a simple example?',
     quick3: 'Where is this concept used?',
     quick4: 'Just give me the exam answer directly',
-    manimTitle: 'Manimator Animated Explainer',
-    manimHint: 'EVREN builds a 3-scene micro-lesson for the concept you’re stuck on; the narration plays with the device’s Turkish/English voice.',
+    manimTitle: 'Animated Micro-Lesson',
+    manimBadge: 'Audio Micro-Lesson',
+    manimHint: 'Builds a 3-scene micro-lesson for the concept you’re stuck on; the narration plays with your device’s voice.',
     manimTopicLbl: 'Concept / term you’re stuck on',
     manimPh: 'e.g. Earned Value Management (CPI & SPI)',
     manimDefaultTopic: 'Earned Value Management (CPI & SPI)',
     manimBtn: 'Generate Animation',
-    manimBusy: 'EVREN is scripting the micro-lesson…',
-    manimReady: 'Micro-lesson ready • {s}',
-    manimErr: 'Could not generate micro-lesson: {msg}',
-    manimErrToast: 'Manimator failed',
+    manimBusy: 'Preparing micro-lesson…',
+    manimReady: 'Micro-lesson ready',
+    manimErr: 'Could not generate micro-lesson right now. Please try again.',
+    manimErrToast: 'Animation failed',
     manimTopicRequired: 'Type the concept you’re stuck on first.',
     manimKicker: 'MICRO-LESSON', manimConceptLbl: 'Target concept',
     manimSpeak: 'Listen', manimStop: 'Stop',
@@ -1477,6 +1533,21 @@ const I18N = {
     stuckAskPrefix: '[{time}] ',
     returnVideoBtn: 'Back to Video ▶',
     watchVideoDefault: 'Lecture Video',
+    quotaPillAria: 'Daily free usage and own API key',
+    quotaTitle: 'Daily Free Usage',
+    quotaTitleExceeded: 'Daily Free Limit Reached',
+    quotaRemainingLbl: 'Remaining today',
+    quotaUnlimited: 'Unlimited (Own API)',
+    quotaDesc: 'EduTerm AI is a free, non-commercial educational project. Your 15 free daily AI requests reset automatically tomorrow. To continue without waiting, enter your own API key below.',
+    quotaDescExceeded: 'You have used all 15 free requests for today — they reset automatically tomorrow. To keep learning right away, enter your own API key below.',
+    byokLbl: 'Your Own API Key (optional)',
+    byokPh: 'OpenAI (sk-…), Gemini (AIza…), Groq (gsk_…) or OpenRouter',
+    byokHint: 'Stored only on your device; the provider is detected automatically.',
+    byokSave: 'Save & Continue',
+    byokClear: 'Remove Key',
+    byokSavedToast: 'Personal API key saved — unlimited mode active',
+    byokClearedToast: 'Personal API key removed — back to daily free tier',
+    quotaErrToast: 'Daily free limit reached',
   },
 };
 const SAMPLES = [
@@ -1543,6 +1614,7 @@ const state = {
   extractBusy: false, chatBusy: false, manimBusy: false, pingBusy: false, ytBusy: false,
   speaking: false, ttsKey: null, localMedia: null,
   videoSource: null, videoAnchor: null, stuckMoment: null,
+  quota: { used: 0, limit: 15, remaining: 15 },
 };
 
 /* ---------- helpers ---------- */
@@ -1627,6 +1699,72 @@ window.__onTts = function (active) {
   if (!active) state.ttsKey = null;
   updateSpeakUI();
 };
+window.__onQuota = function (jsonStr) {
+  try {
+    const q = JSON.parse(jsonStr);
+    if (q && typeof q.remaining === 'number') {
+      state.quota = q;
+      renderQuotaUI();
+    }
+  } catch (e) {}
+};
+function initQuota() {
+  try {
+    const b = window.EvrenBridge;
+    if (b && typeof b.getQuota === 'function') {
+      state.quota = JSON.parse(b.getQuota());
+    }
+  } catch (e) {}
+  renderQuotaUI();
+}
+function renderQuotaUI() {
+  const pill = $('quotaPill');
+  const txt = $('quotaPillText');
+  if (!pill || !txt) return;
+  const hasKey = !!(state.evrenKey && state.evrenKey.trim());
+  const q = state.quota || { used: 0, limit: 15, remaining: 15 };
+  pill.classList.toggle('byok', hasKey);
+  pill.classList.toggle('low', !hasKey && q.remaining <= 3);
+  txt.textContent = hasKey ? '∞ API' : (q.remaining + '/' + q.limit);
+  if (!$('quotaModal').hidden) paintQuotaModal(false);
+}
+function paintQuotaModal(exceeded) {
+  const hasKey = !!(state.evrenKey && state.evrenKey.trim());
+  const q = state.quota || { used: 0, limit: 15, remaining: 15 };
+  $('quotaModalTitle').textContent = t(exceeded ? 'quotaTitleExceeded' : 'quotaTitle');
+  $('quotaDesc').textContent = t(exceeded ? 'quotaDescExceeded' : 'quotaDesc');
+  $('quotaMeterVal').textContent = hasKey ? t('quotaUnlimited') : (q.remaining + ' / ' + q.limit);
+  const pct = hasKey ? 100 : Math.round((q.remaining / Math.max(1, q.limit)) * 100);
+  const bar = $('quotaBar');
+  bar.classList.toggle('empty', !hasKey && q.remaining === 0);
+  bar.firstElementChild.style.width = pct + '%';
+  $('btnByokClear').hidden = !hasKey;
+}
+function openQuotaModal(exceeded) {
+  $('byokInput').value = state.evrenKey || '';
+  paintQuotaModal(!!exceeded);
+  $('quotaModal').hidden = false;
+  if (exceeded) setTimeout(() => $('byokInput').focus(), 60);
+}
+function closeQuotaModal() {
+  $('quotaModal').hidden = true;
+}
+function saveByokKey() {
+  const k = $('byokInput').value.trim();
+  state.evrenKey = k;
+  store.set(K.key, k);
+  renderQuotaUI();
+  closeQuotaModal();
+  if (k) toast(t('byokSavedToast'));
+}
+function clearByokKey() {
+  state.evrenKey = '';
+  store.set(K.key, '');
+  $('byokInput').value = '';
+  renderQuotaUI();
+  closeQuotaModal();
+  toast(t('byokClearedToast'));
+}
 function syncChrome() {
   const cs = getComputedStyle(docEl);
   const bg = cs.getPropertyValue('--bg').trim();
@@ -1809,6 +1947,7 @@ function applyLang(lang, initial) {
   renderManim();
   renderStuckChips();
   renderTutorVideoBanner();
+  renderQuotaUI();
   if (state.localMedia) $('localVideoName').textContent = t('upLoaded', state.localMedia);
   refreshStatuses();
   const topic = $('manimTopicInput');
@@ -1917,11 +2056,7 @@ function renderTerms() {
   $('termsHead').hidden = !terms.length;
   if (!terms.length) { list.innerHTML = ''; return; }
   $('termsCount').textContent = t('nTerms', { n: terms.length });
-  const meta = state.termsMeta || {};
-  const parts = [];
-  if (meta.model) parts.push(modelShort(meta.model));
-  if (meta.ms) parts.push(fmtDur(meta.ms));
-  $('termsMeta').textContent = parts.join(' • ');
+  $('termsMeta').textContent = '';
   list.innerHTML = terms.map((term, i) => {
     const bc = bloomColor(term.bloom);
     const key = 'term-' + i;
@@ -2124,7 +2259,6 @@ function renderCornell() {
   const src = lessonSource(lesson);
   if (src) metaParts.push(src);
   metaParts.push(t('nTerms', { n: terms.length }));
-  if (state.termsMeta && state.termsMeta.model) metaParts.push(modelShort(state.termsMeta.model));
   $('cornellMeta').textContent = metaParts.join(' • ');
   let html = '<div class="cor-head"><span>' + esc(t('colCue')) + '</span><small>' + esc(t('colCueSub')) + '</small></div>' +
     '<div class="cor-head"><span>' + esc(t('colNotes')) + '</span><small>' + esc(t('colNotesSub')) + '</small></div>';
@@ -2183,11 +2317,7 @@ function parseSocraticReply(raw) {
 }
 function chatMetaText(meta) {
   if (!meta) return '';
-  const parts = [];
-  if (meta.model) parts.push(modelShort(meta.model));
-  if (meta.ms) parts.push(fmtDur(meta.ms));
-  if (meta.lvl) parts.push(meta.lvl);
-  return parts.join(' • ');
+  return meta.lvl ? String(meta.lvl) : '';
 }
 function persistChat() {
   if (!state.chat.length) store.del(K.chat);
@@ -2273,6 +2403,13 @@ function sendMessage(raw) {
   callNative('socraticChat', [JSON.stringify(hist), msg, state.level, termsJson, transcript, model, state.evrenKey], (ok, payload) => {
     state.chatBusy = false;
     if (!ok) {
+      if (String(payload || '').includes('QUOTA_EXCEEDED')) {
+        state.chat.pop();
+        toast(t('quotaErrToast'));
+        openQuotaModal(true);
+        finishChat();
+        return;
+      }
       state.chat.push({ role: 'assistant', content: t('chatErr', { msg: fmtError(payload) }), error: true });
       toast(t('chatErrToast'));
       finishChat();
@@ -2423,7 +2560,7 @@ function renderManim() {
   const narration = String(spec.narration_script || '').trim() || slides.map((s) => s.narration || '').map((s) => s.trim()).filter(Boolean).join(' ');
   $('manimNarration').textContent = narration;
   $('manimNarration').parentElement.hidden = !narration;
-  $('manimMeta').textContent = [meta.model ? modelShort(meta.model) : '', meta.ms ? fmtDur(meta.ms) : ''].filter(Boolean).join(' • ');
+  $('manimMeta').textContent = '';
   updateSpeakUI();
 }
 /* ---------- media flows ---------- */
@@ -2754,11 +2891,22 @@ function fetchYoutube() {
     store.set(K.lesson, state.lesson);
     renderSamples();
     renderCornell();
+    if (m.transcript && String(m.transcript).trim().length >= 20) {
+      state.transcript = String(m.transcript).trim();
+      $('transcriptInput').value = state.transcript;
+      store.set(K.transcript, state.transcript);
+      if (m.transcript_lang === 'tr' || m.transcript_lang === 'en') {
+        state.lectureLang = m.transcript_lang;
+        $('selectLang').value = state.lectureLang;
+        store.set(K.lecLang, state.lectureLang);
+      }
+      $('mediaHint').hidden = true;
+    }
     if (vid) {
       mountYoutubeWatch(vid, m.title);
       setTimeout(() => { try { $('videoWatchCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 80);
     }
-    toast(t('ytLoaded', { title: m.title, author: m.author_name || 'YouTube' }));
+    toast(t((m.transcript && m.transcript.length >= 20) ? 'ytLoadedWithCap' : 'ytLoaded', { title: m.title, author: m.author_name || 'YouTube' }));
   });
 }
 function onFilePicked() {
@@ -2793,6 +2941,12 @@ function runExtract() {
     state.extractBusy = false;
     setBusy($('btnExtract'), false);
     if (!ok) {
+      if (String(payload || '').includes('QUOTA_EXCEEDED')) {
+        setStatus('extract', 'quotaTitleExceeded', null, 'err');
+        toast(t('quotaErrToast'));
+        openQuotaModal(true);
+        return;
+      }
       setStatus('extract', 'extractErr', { msg: fmtError(payload) }, 'err');
       toast(t('extractErrToast'));
       return;
@@ -2845,6 +2999,12 @@ function runManimator() {
     state.manimBusy = false;
     setBusy($('btnManim'), false);
     if (!ok) {
+      if (String(payload || '').includes('QUOTA_EXCEEDED')) {
+        setStatus('manim', 'quotaTitleExceeded', null, 'err');
+        toast(t('quotaErrToast'));
+        openQuotaModal(true);
+        return;
+      }
       setStatus('manim', 'manimErr', { msg: fmtError(payload) }, 'err');
       toast(t('manimErrToast'));
       return;
@@ -2910,7 +3070,12 @@ function bindEvents() {
     if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
   });
   $('btnLang').addEventListener('click', () => applyLang(state.uiLang === 'tr' ? 'en' : 'tr'));
-  $('evrenPill').addEventListener('click', () => switchTab('evren'));
+  $('quotaPill').addEventListener('click', () => openQuotaModal(false));
+  $('btnQuotaClose').addEventListener('click', closeQuotaModal);
+  $('quotaModal').addEventListener('click', (ev) => { if (ev.target === $('quotaModal')) closeQuotaModal(); });
+  $('btnByokSave').addEventListener('click', saveByokKey);
+  $('btnByokClear').addEventListener('click', clearByokKey);
+  $('byokInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveByokKey(); } });
   $('btnTheme').addEventListener('click', (ev) => { ev.stopPropagation(); toggleThemeMenu(); });
   $('themeMenu').addEventListener('click', (ev) => {
     const item = ev.target.closest('.theme-item');
@@ -3039,13 +3204,14 @@ function loadState() {
     ? { spec: manim.spec, meta: manim.meta && typeof manim.meta === 'object' ? manim.meta : {} }
     : null;
   const tab = store.get(K.tab, 'studio');
-  state.tab = PANELS.includes(tab) ? tab : 'studio';
+  state.tab = (PANELS.includes(tab) && tab !== 'evren') ? tab : 'studio';
   const key = store.get(K.key, '');
   state.evrenKey = typeof key === 'string' ? key : '';
 }
 function init() {
   loadState();
   initInsets();
+  initQuota();
   $('transcriptInput').value = state.transcript;
   $('selectLang').value = state.lectureLang;
   $('evrenKeyInput').value = state.evrenKey;

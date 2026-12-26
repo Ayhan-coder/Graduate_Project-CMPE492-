@@ -121,6 +121,9 @@ def prewarm_default_models():
     def _warmup_worker():
         try:
             time.sleep(1.5)  # Allow server to bind and start listening
+            if not torch.cuda.is_available():
+                logger.info("CPU-only mode detected; skipping heavy GPU model pre-warming.")
+                return
             if is_job_active():
                 return
             with PIPELINE_LOCK:
@@ -357,15 +360,39 @@ def system_info():
     }
 
 
+def _has_evren_key() -> bool:
+    try:
+        from evren_llm import get_evren_api_key
+        return bool(get_evren_api_key())
+    except Exception:
+        return False
+
+
 @app.get("/api/models")
 def get_models():
+    cuda = torch.cuda.is_available()
+    has_evren = _has_evren_key()
+    default_evren = (not cuda) and has_evren
+    default_cpu_slm = (not cuda) and (not has_evren)
     return {
         "asr_models": [
             {
+                "id": "openai/whisper-base",
+                "name": "Whisper Base (CPU Hızlı • 74M • Önerilen CPU)" if not cuda else "Whisper Base (74M • Ultra Hafif CPU)",
+                "desc": "Fast CPU-friendly ASR (~145 MB), ideal for laptops without NVIDIA GPU",
+                "default": not cuda,
+            },
+            {
+                "id": "openai/whisper-small",
+                "name": "Whisper Small (CPU Dengeli • 244M)",
+                "desc": "Higher accuracy CPU/edge baseline (~480 MB)",
+                "default": False,
+            },
+            {
                 "id": "openai/whisper-large-v3-turbo",
-                "name": "Whisper Large-v3 Turbo (Recommended)",
+                "name": "Whisper Large-v3 Turbo (Recommended GPU)" if cuda else "Whisper Large-v3 Turbo (GPU Önerilir)",
                 "desc": "Ultra-fast (~0.025 RTF on RTX 5060), high accuracy on TR & EN",
-                "default": True,
+                "default": cuda,
             },
             {
                 "id": "openai/whisper-large-v3",
@@ -390,8 +417,8 @@ def get_models():
             {
                 "id": "evren/qwen3.8-flash-next",
                 "name": "⚡ EVREN Qwen 3.8 Flash (TÜBİTAK/SSB Bulut • H200 • Ultra Hızlı)",
-                "desc": "Yerli H200 GPU altyapısı, semantik katman istemci VRAM'inde ağırlık barındırmaz (ASR katmanı yine yerelde çalışır). Ücretli kredi harcar; kullanımı EVREN_API_KEY ve EVREN_ACCEPT_TERMS=1 opt-in'ine bağlıdır",
-                "default": False,
+                "desc": "Yerli H200 GPU altyapısı, GPU olmayan bilgisayarlarda ~5 saniyede terim çıkarır",
+                "default": default_evren,
             },
             {
                 "id": "evren/deepseek-v4.1-flash",
@@ -406,10 +433,22 @@ def get_models():
                 "default": False,
             },
             {
+                "id": "Qwen/Qwen2.5-0.5B-Instruct",
+                "name": "Qwen2.5-0.5B SLM (Yerel CPU • Ultra Hafif • Çevrimdışı)",
+                "desc": "500M parametreli küçük dil modeli (SLM); GPU'suz bilgisayarlarda çevrimdışı hızlı terim çıkarımı",
+                "default": default_cpu_slm,
+            },
+            {
+                "id": "Qwen/Qwen2.5-1.5B-Instruct",
+                "name": "Qwen2.5-1.5B SLM (Yerel CPU • Dengeli • Çevrimdışı)",
+                "desc": "1.5B parametreli küçük dil modeli (SLM); GPU'suz bilgisayarlarda daha yüksek doğruluk",
+                "default": False,
+            },
+            {
                 "id": "Qwen/Qwen3.5-4B",
                 "name": "Qwen3.5-4B (Yerel CUDA • RTX 5060 • 4-bit)",
                 "desc": "Lightweight open 4B model, yerel varsayılan (ücretsiz/çevrimdışı). Bu makinede ölçüldü (outputs/local_vram_probe.json): 3.08 GB ağırlık kalıcı, tam klip çağrısında 4.72 GB tepe ayırıcı / 5.26 GB cihaz kullanımı, 8.12 GB RTX 5060 üzerinde",
-                "default": True,
+                "default": cuda,
             },
             {
                 "id": "Qwen/Qwen3-8B",

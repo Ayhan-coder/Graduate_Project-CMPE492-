@@ -16,16 +16,45 @@ import java.net.URL
  */
 object EvrenApiClient {
     const val DEFAULT_MODEL = "qwen3.8-flash-next"
+    private val EVREN_FALLBACK_CHAIN = listOf("qwen3.8-flash-next", "deepseek-v4.1-flash", "auto")
 
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 90_000
 
-    private data class Completion(val content: String, val latencyMs: Long)
+    private data class Completion(val content: String, val latencyMs: Long, val usedModel: String)
+    private data class ProviderRoute(val baseUrl: String, val models: List<String>, val isEvren: Boolean)
+
+    private fun resolveRoute(apiKey: String, defaultBaseUrl: String, requestedModel: String): ProviderRoute {
+        val k = apiKey.trim()
+        if (k.isEmpty()) {
+            // Built-in free tier (EVREN / configured proxy)
+            val base = defaultBaseUrl.trim().ifEmpty { BuildConfig.EVREN_BASE_URL }.trimEnd('/')
+            return ProviderRoute(base, EVREN_FALLBACK_CHAIN, isEvren = true)
+        }
+        // User-supplied BYOK key: auto-detect provider by key prefix so end users never have to configure URLs/models
+        return when {
+            k.startsWith("evren-", ignoreCase = true) ->
+                ProviderRoute("https://evren-llmapi.ssyz.org.tr/v1", EVREN_FALLBACK_CHAIN, isEvren = true)
+            k.startsWith("sk-or-", ignoreCase = true) ->
+                ProviderRoute("https://openrouter.ai/api/v1", listOf("openai/gpt-4o-mini", "google/gemini-2.0-flash-001"), isEvren = false)
+            k.startsWith("gsk_", ignoreCase = true) ->
+                ProviderRoute("https://api.groq.com/openai/v1", listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant"), isEvren = false)
+            k.startsWith("AIza") ->
+                ProviderRoute("https://generativelanguage.googleapis.com/v1beta/openai", listOf("gemini-2.5-flash", "gemini-2.0-flash"), isEvren = false)
+            k.startsWith("sk-", ignoreCase = true) ->
+                ProviderRoute("https://api.openai.com/v1", listOf("gpt-4o-mini", "gpt-4.1-mini"), isEvren = false)
+            else -> {
+                val base = defaultBaseUrl.trim().ifEmpty { BuildConfig.EVREN_BASE_URL }.trimEnd('/')
+                val models = if (requestedModel.isNotBlank()) listOf(requestedModel) else EVREN_FALLBACK_CHAIN
+                ProviderRoute(base, models, isEvren = base.contains("evren", ignoreCase = true))
+            }
+        }
+    }
 
     private fun resolveKey(apiKey: String): String {
         val key = apiKey.trim().ifEmpty { BuildConfig.EVREN_API_KEY.trim() }
         if (key.isEmpty()) {
-            throw IllegalStateException("EVREN API key is missing. Add it in EVREN Settings tab.")
+            throw IllegalStateException("API key is missing. Please add your own API key in Usage & API settings.")
         }
         return key
     }
@@ -76,31 +105,36 @@ object EvrenApiClient {
         maxTokens: Int,
     ): Completion {
         val key = resolveKey(apiKey)
-        val target = model.trim().ifEmpty { DEFAULT_MODEL }
-        val endpoint = baseUrl.trim().ifEmpty { BuildConfig.EVREN_BASE_URL }.trimEnd('/') + "/chat/completions"
-        val isGemma = target.contains("gemma", ignoreCase = true)
+        val route = resolveRoute(apiKey, baseUrl, model)
+        val endpoint = route.baseUrl.trimEnd('/') + "/chat/completions"
 
-        fun body(effort: String?): JSONObject = JSONObject().apply {
-            put("model", target)
-            put("messages", messages)
-            put("temperature", temperature)
-            put("max_tokens", maxTokens)
-            if (effort != null && !isGemma) put("reasoning_effort", effort)
-        }
-
+        var lastError: Exception? = null
         val t0 = System.currentTimeMillis()
-        var content = postOnce(endpoint, key, body("none"))
-        if (content.isEmpty() && !isGemma) {
-            content = postOnce(endpoint, key, body(null))
+        for (target in route.models) {
+            val isGemma = target.contains("gemma", ignoreCase = true)
+            fun body(effort: String?): JSONObject = JSONObject().apply {
+                put("model", target)
+                put("messages", messages)
+                put("temperature", temperature)
+                put("max_tokens", maxTokens)
+                if (effort != null && route.isEvren && !isGemma) put("reasoning_effort", effort)
+            }
+            try {
+                var content = postOnce(endpoint, key, body(if (route.isEvren) "none" else null))
+                if (content.isEmpty() && route.isEvren && !isGemma) {
+                    content = postOnce(endpoint, key, body(null))
+                }
+                if (content.isNotEmpty()) {
+                    return Completion(content, System.currentTimeMillis() - t0, target)
+                }
+            } catch (e: Exception) {
+                lastError = e
+                // If auth error (401/403), don't waste time retrying fallback models with a bad key
+                val msg = e.message.orEmpty()
+                if (msg.contains("HTTP 401") || msg.contains("HTTP 403")) throw e
+            }
         }
-        val dt = System.currentTimeMillis() - t0
-        if (content.isEmpty()) {
-            throw IllegalStateException(
-                "EVREN model '$target' returned no answer text (max_tokens=$maxTokens). " +
-                    "Try another model or a shorter transcript."
-            )
-        }
-        return Completion(content, dt)
+        throw lastError ?: IllegalStateException("AI service is temporarily busy. Please try again.")
     }
 
     private fun jsonSlice(raw: String): String {
@@ -168,7 +202,7 @@ object EvrenApiClient {
             .put(JSONObject().put("role", "system").put("content", sys))
             .put(JSONObject().put("role", "user").put("content", prompt))
 
-        val (content, latencyMs) = chat(apiKey, baseUrl, model, msgs, temperature = 0.1, maxTokens = 1600)
+        val (content, latencyMs, usedModel) = chat(apiKey, baseUrl, model, msgs, temperature = 0.1, maxTokens = 1600)
         val slice = jsonSlice(content)
         val terms: JSONArray = try {
             if (slice.startsWith("[")) {
@@ -212,7 +246,7 @@ object EvrenApiClient {
         return JSONObject()
             .put("terms", normalized)
             .put("latency_ms", latencyMs)
-            .put("model", model.ifBlank { DEFAULT_MODEL })
+            .put("model", usedModel)
     }
 
     private fun buildContext(termsJson: String, transcript: String, userMessage: String): String {
@@ -282,11 +316,11 @@ object EvrenApiClient {
         }
         msgs.put(JSONObject().put("role", "user").put("content", userMessage))
 
-        val (reply, latencyMs) = chat(apiKey, baseUrl, model, msgs, temperature = 0.3, maxTokens = 480)
+        val (reply, latencyMs, usedModel) = chat(apiKey, baseUrl, model, msgs, temperature = 0.3, maxTokens = 480)
         return JSONObject()
             .put("reply", reply)
             .put("latency_ms", latencyMs)
-            .put("model", model.ifBlank { DEFAULT_MODEL })
+            .put("model", usedModel)
     }
 
     fun manimatorScript(
@@ -343,7 +377,7 @@ object EvrenApiClient {
             .put(JSONObject().put("role", "system").put("content", sys))
             .put(JSONObject().put("role", "user").put("content", user))
 
-        val (content, latencyMs) = chat(apiKey, baseUrl, model, msgs, temperature = 0.3, maxTokens = 1600)
+        val (content, latencyMs, usedModel) = chat(apiKey, baseUrl, model, msgs, temperature = 0.3, maxTokens = 1600)
         val slice = jsonSlice(content)
         val spec = try {
             JSONObject(slice)
@@ -363,16 +397,16 @@ object EvrenApiClient {
         return JSONObject()
             .put("spec", spec)
             .put("latency_ms", latencyMs)
-            .put("model", model.ifBlank { DEFAULT_MODEL })
+            .put("model", usedModel)
     }
 
     fun ping(model: String, apiKey: String, baseUrl: String): JSONObject {
         val msgs = JSONArray().put(JSONObject().put("role", "user").put("content", "Reply with only: OK"))
-        val (reply, latencyMs) = chat(apiKey, baseUrl, model, msgs, temperature = 0.0, maxTokens = 16)
+        val (reply, latencyMs, usedModel) = chat(apiKey, baseUrl, model, msgs, temperature = 0.0, maxTokens = 16)
         return JSONObject()
             .put("ok", true)
             .put("reply", reply)
             .put("latency_ms", latencyMs)
-            .put("model", model.ifBlank { DEFAULT_MODEL })
+            .put("model", usedModel)
     }
 }

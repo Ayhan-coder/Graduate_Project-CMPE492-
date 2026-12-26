@@ -91,6 +91,20 @@ async function loadModels() {
     const res = await fetch("/api/models");
     if (!res.ok) return;
     const data = await res.json();
+    if (data.asr_models && data.asr_models.length > 0) {
+      const selectAsr = document.getElementById("selectAsrModel");
+      if (selectAsr) {
+        selectAsr.disabled = false;
+        selectAsr.innerHTML = "";
+        data.asr_models.forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          setUiText(opt, m.name);
+          if (m.default) opt.selected = true;
+          selectAsr.appendChild(opt);
+        });
+      }
+    }
     if (data.llm_models && data.llm_models.length > 0) {
       const selectLlm = document.getElementById("selectLlmModel");
       if (selectLlm) {

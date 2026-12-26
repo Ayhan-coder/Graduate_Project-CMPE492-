@@ -52,6 +52,7 @@ def generateStudioNetwork = tasks.register('generateStudioNetwork') {
 
 def evrenApiKey = ''
 def evrenBaseUrl = 'https://evren-llmapi.ssyz.org.tr/v1'
+def playProxyUrl = providers.gradleProperty('playProxyUrl').orElse('').get().trim()
 [file('../../../experiments/.env'), file('../../../.env')].each { envFile ->
     if (envFile.isFile()) {
         envFile.readLines('UTF-8').each { line ->
@@ -61,9 +62,17 @@ def evrenBaseUrl = 'https://evren-llmapi.ssyz.org.tr/v1'
             } else if (s.startsWith('EVREN_BASE_URL=')) {
                 def u = s.substring('EVREN_BASE_URL='.length()).trim().replaceAll('^["\']|["\']$', '')
                 if (u) evrenBaseUrl = u
+            } else if (s.startsWith('PLAY_PROXY_URL=') && !playProxyUrl) {
+                playProxyUrl = s.substring('PLAY_PROXY_URL='.length()).trim().replaceAll('^["\']|["\']$', '')
             }
         }
     }
+}
+
+def keystorePropsFile = file('../keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.isFile()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
 
 android {
@@ -74,11 +83,38 @@ android {
         applicationId 'edu.boun.cmpe492.edutermstudio'
         minSdk 24
         targetSdk 35
-        versionCode 4
-        versionName '2.1-evren'
+        versionCode 5
+        versionName '2.2.0'
         buildConfigField 'String', 'PHONE_STUDIO_URL', phoneHost ? '"https://' + phoneHost + ':' + phonePort + '/"' : '""'
         buildConfigField 'String', 'EVREN_API_KEY', '"' + evrenApiKey.replace('\\', '\\\\').replace('"', '\\"') + '"'
         buildConfigField 'String', 'EVREN_BASE_URL', '"' + evrenBaseUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.isFile()) {
+            release {
+                storeFile file(keystoreProps.getProperty('storeFile'))
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePropsFile.isFile()) {
+                signingConfig signingConfigs.release
+            }
+            if (playProxyUrl) {
+                // Production Play Store build: route free tier through proxy; NEVER bake EVREN_API_KEY into AAB
+                buildConfigField 'String', 'EVREN_API_KEY', '"proxy-managed"'
+                buildConfigField 'String', 'EVREN_BASE_URL', '"' + playProxyUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
+            }
+        }
     }
 
     buildFeatures { buildConfig true }

@@ -25,12 +25,16 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -41,6 +45,13 @@ import kotlin.concurrent.thread
  * Manimator Animated Explainer + Native TTS, Learner Profile, and EVREN Cloud Settings.
  */
 class StudioActivity : AppCompatActivity() {
+    companion object {
+        private const val PREFS_NAME = "eduterm_quota_prefs"
+        private const val KEY_QUOTA_DAY = "quota_day"
+        private const val KEY_QUOTA_USED = "quota_used"
+        private const val FREE_DAILY_LIMIT = 15
+    }
+
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var tts: TextToSpeech? = null
@@ -188,12 +199,173 @@ class StudioActivity : AppCompatActivity() {
         }
     }
 
+    private fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    @Synchronized
+    private fun getQuotaState(): JSONObject {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val today = todayKey()
+        val savedDay = prefs.getString(KEY_QUOTA_DAY, "") ?: ""
+        val used = if (savedDay == today) prefs.getInt(KEY_QUOTA_USED, 0) else 0
+        if (savedDay != today) {
+            prefs.edit().putString(KEY_QUOTA_DAY, today).putInt(KEY_QUOTA_USED, 0).apply()
+        }
+        val remaining = maxOf(0, FREE_DAILY_LIMIT - used)
+        return JSONObject()
+            .put("used", used)
+            .put("limit", FREE_DAILY_LIMIT)
+            .put("remaining", remaining)
+    }
+
+    @Synchronized
+    private fun tryConsumeQuota(apiKey: String): Boolean {
+        if (apiKey.trim().isNotEmpty()) return true // Unlimited with user's own API key
+        val state = getQuotaState()
+        val used = state.getInt("used")
+        if (used >= FREE_DAILY_LIMIT) return false
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_QUOTA_DAY, todayKey()).putInt(KEY_QUOTA_USED, used + 1).apply()
+        notifyQuota()
+        return true
+    }
+
+    private fun notifyQuota() {
+        val payload = JSONObject.quote(getQuotaState().toString())
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript("window.__onQuota && window.__onQuota($payload);", null)
+            }
+        }
+    }
+
+    private fun extractYoutubeId(url: String): String {
+        val patterns = listOf(
+            Regex("[?&]v=([A-Za-z0-9_-]{11})"),
+            Regex("youtu\\.be/([A-Za-z0-9_-]{11})"),
+            Regex("youtube\\.com/(?:embed|shorts|live)/([A-Za-z0-9_-]{11})")
+        )
+        for (p in patterns) {
+            val m = p.find(url)
+            if (m != null) return m.groupValues[1]
+        }
+        return ""
+    }
+
+    private fun unescapeXml(s: String): String = s
+        .replace(Regex("<[^>]+>"), " ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+    private fun fetchYoutubeTranscript(videoId: String): Pair<String, String>? {
+        return try {
+            val payload = JSONObject()
+                .put("videoId", videoId)
+                .put(
+                    "context",
+                    JSONObject().put(
+                        "client",
+                        JSONObject()
+                            .put("clientName", "ANDROID")
+                            .put("clientVersion", "20.10.38")
+                    )
+                )
+            val conn = (URL("https://www.youtube.com/youtubei/v1/player").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 8000
+                readTimeout = 8000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("User-Agent", "com.google.android.youtube/20.10.38")
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+            val code = conn.responseCode
+            val raw = (if (code in 200..299) conn.inputStream else null)
+                ?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
+            conn.disconnect()
+            if (raw.isEmpty()) return null
+
+            val tracks: JSONArray = JSONObject(raw)
+                .optJSONObject("captions")
+                ?.optJSONObject("playerCaptionsTracklistRenderer")
+                ?.optJSONArray("captionTracks") ?: return null
+            if (tracks.length() == 0) return null
+
+            // Prefer manual tr/en, then auto tr/en, then first available
+            var chosen: JSONObject? = null
+            var bestScore = -1
+            for (i in 0 until tracks.length()) {
+                val tr = tracks.optJSONObject(i) ?: continue
+                val lang = tr.optString("languageCode", "").lowercase()
+                val isAsr = tr.optString("kind", "") == "asr"
+                val score = when {
+                    (lang.startsWith("tr") || lang.startsWith("en")) && !isAsr -> 4
+                    lang.startsWith("tr") || lang.startsWith("en") -> 3
+                    !isAsr -> 2
+                    else -> 1
+                }
+                if (score > bestScore) {
+                    bestScore = score
+                    chosen = tr
+                }
+            }
+            val trackUrl = chosen?.optString("baseUrl", "").orEmpty()
+            val langCode = chosen?.optString("languageCode", "").orEmpty().lowercase()
+            if (trackUrl.isEmpty()) return null
+
+            val c2 = (URL(trackUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("User-Agent", "com.google.android.youtube/20.10.38")
+            }
+            val xml = (if (c2.responseCode in 200..299) c2.inputStream else null)
+                ?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
+            c2.disconnect()
+            if (xml.isEmpty()) return null
+
+            val sb = StringBuilder()
+            val pRegex = Regex("<p\\b[^>]*\\bt=\"(\\d+)\"[^>]*>([\\s\\S]*?)</p>")
+            val matches = pRegex.findAll(xml).toList()
+            if (matches.isNotEmpty()) {
+                for (m in matches) {
+                    val ms = m.groupValues[1].toLongOrNull() ?: 0L
+                    val txt = unescapeXml(m.groupValues[2])
+                    if (txt.isEmpty()) continue
+                    val sec = ms / 1000
+                    val mm = sec / 60
+                    val ss = sec % 60
+                    sb.append(String.format(Locale.US, "[%02d:%02d] %s\n", mm, ss, txt))
+                    if (sb.length > 14000) break
+                }
+            } else {
+                val tRegex = Regex("<text\\b[^>]*\\bstart=\"([0-9.]+)\"[^>]*>([\\s\\S]*?)</text>")
+                for (m in tRegex.findAll(xml)) {
+                    val sec = m.groupValues[1].toDoubleOrNull()?.toLong() ?: 0L
+                    val txt = unescapeXml(m.groupValues[2])
+                    if (txt.isEmpty()) continue
+                    sb.append(String.format(Locale.US, "[%02d:%02d] %s\n", sec / 60, sec % 60, txt))
+                    if (sb.length > 14000) break
+                }
+            }
+            val out = sb.toString().trim()
+            if (out.length < 20) null else Pair(out, if (langCode.startsWith("tr")) "tr" else if (langCode.startsWith("en")) "en" else "auto")
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     inner class EvrenJsBridge {
         @JavascriptInterface
         fun fetchYoutubeMeta(cbId: String, ytUrl: String) {
             thread(name = "yt-meta") {
                 try {
-                    val enc = URLEncoder.encode(ytUrl.trim(), "UTF-8")
+                    val cleanUrl = ytUrl.trim()
+                    val enc = URLEncoder.encode(cleanUrl, "UTF-8")
                     val conn = (URL("https://www.youtube.com/oembed?url=$enc&format=json").openConnection() as HttpURLConnection).apply {
                         connectTimeout = 10000
                         readTimeout = 10000
@@ -204,9 +376,18 @@ class StudioActivity : AppCompatActivity() {
                     conn.disconnect()
                     if (code !in 200..299) {
                         resolveJs(cbId, false, "Could not fetch YouTube metadata (HTTP $code)")
-                    } else {
-                        resolveJs(cbId, true, raw)
+                        return@thread
                     }
+                    val obj = JSONObject(raw)
+                    val vid = extractYoutubeId(cleanUrl)
+                    if (vid.isNotEmpty()) {
+                        val cap = fetchYoutubeTranscript(vid)
+                        if (cap != null) {
+                            obj.put("transcript", cap.first)
+                            obj.put("transcript_lang", cap.second)
+                        }
+                    }
+                    resolveJs(cbId, true, obj.toString())
                 } catch (e: Exception) {
                     resolveJs(cbId, false, e.message ?: e.toString())
                 }
@@ -216,6 +397,10 @@ class StudioActivity : AppCompatActivity() {
         @JavascriptInterface
         fun extractTerms(cbId: String, transcript: String, lang: String, model: String, apiKey: String) {
             thread(name = "evren-extract") {
+                if (!tryConsumeQuota(apiKey)) {
+                    resolveJs(cbId, false, "QUOTA_EXCEEDED")
+                    return@thread
+                }
                 try {
                     val res = EvrenApiClient.extractTermsJson(transcript, lang, model, apiKey, BuildConfig.EVREN_BASE_URL)
                     resolveJs(cbId, true, res.toString())
@@ -237,6 +422,10 @@ class StudioActivity : AppCompatActivity() {
             apiKey: String,
         ) {
             thread(name = "evren-chat") {
+                if (!tryConsumeQuota(apiKey)) {
+                    resolveJs(cbId, false, "QUOTA_EXCEEDED")
+                    return@thread
+                }
                 try {
                     val res = EvrenApiClient.socraticReply(
                         historyJson, msg, level, termsJson, transcript, model, apiKey, BuildConfig.EVREN_BASE_URL
@@ -251,6 +440,10 @@ class StudioActivity : AppCompatActivity() {
         @JavascriptInterface
         fun generateManimator(cbId: String, topic: String, lang: String, contextJson: String, model: String, apiKey: String) {
             thread(name = "evren-manimator") {
+                if (!tryConsumeQuota(apiKey)) {
+                    resolveJs(cbId, false, "QUOTA_EXCEEDED")
+                    return@thread
+                }
                 try {
                     val res = EvrenApiClient.manimatorScript(
                         topic, lang, contextJson, model, apiKey, BuildConfig.EVREN_BASE_URL
@@ -261,6 +454,9 @@ class StudioActivity : AppCompatActivity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun getQuota(): String = getQuotaState().toString()
 
         @JavascriptInterface
         fun speakText(text: String, lang: String) {
